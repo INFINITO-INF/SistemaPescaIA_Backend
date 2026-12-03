@@ -1,25 +1,32 @@
+"""Cliente HTTP desacoplado para generación de texto mediante API de IA."""
+
 import requests
 from config.settings import Settings
 from config.prompts import AIPromptTemplates
 
+
 class GenericAIClient:
     """
-    Cliente agnóstico de API de Inteligencia Artificial.
-    - Si PESCA_AI_API_KEY está configurada: envía el prompt a la API REST configurada.
-    - Si no hay API Key o ocurre timeout: usa el texto fallback determinista sin romper la app ni las pruebas.
+    Cliente agnóstico de proveedor para generación de texto técnico.
+
+    Si la variable de entorno ``PESCA_AI_API_KEY`` está definida, ejecuta la
+    consulta contra el endpoint REST configurado. En ausencia de clave o ante
+    fallas de red, responde de forma determinista con el motor local para
+    preservar la continuidad operativa del kiosco.
     """
 
     def __init__(self, api_url: str = None, api_key: str = None, model: str = None):
+        """Inicializa el cliente con credenciales explícitas o de entorno."""
         self.api_url = api_url or Settings.AI_API_URL
         self.api_key = api_key if api_key is not None else Settings.AI_API_KEY
         self.model = model or Settings.AI_MODEL
 
     def generar_respuesta_texto(self, prompt_usuario: str, fallback_texto: str) -> dict:
-        """Ejecuta el prompt contra la API externa o retorna la respuesta local estructurada."""
+        """Envía el prompt a la API configurada o retorna la síntesis local determinista."""
         if not self.api_key:
             return {
                 "texto_generado": fallback_texto,
-                "modo_ia": "FALLBACK_LOCAL_PRE_API",
+                "modo_ia": "MOTOR_LOCAL",
                 "modelo": self.model,
                 "prompt_preparado": prompt_usuario,
             }
@@ -40,21 +47,24 @@ class GenericAIClient:
 
         try:
             response = requests.post(
-                self.api_url, headers=headers, json=payload, timeout=Settings.AI_TIMEOUT_SECONDS
+                self.api_url,
+                headers=headers,
+                json=payload,
+                timeout=Settings.AI_TIMEOUT_SECONDS,
             )
             response.raise_for_status()
             data = response.json()
             texto_api = data["choices"][0]["message"]["content"].strip()
             return {
                 "texto_generado": texto_api or fallback_texto,
-                "modo_ia": "API_EXTERNA_ACTIVA",
+                "modo_ia": "API_EXTERNA",
                 "modelo": self.model,
                 "prompt_preparado": prompt_usuario,
             }
         except Exception:
             return {
                 "texto_generado": fallback_texto,
-                "modo_ia": "FALLBACK_POR_ERROR_RED",
+                "modo_ia": "MOTOR_LOCAL_RESPALDO",
                 "modelo": self.model,
                 "prompt_preparado": prompt_usuario,
             }

@@ -1,4 +1,7 @@
+"""Lógica de negocio para carrito temporal, emisión de tickets QR y control de inactividad."""
+
 import base64
+from datetime import datetime
 import io
 import json
 import uuid
@@ -6,18 +9,22 @@ import qrcode
 from modules.pedidos_tickets.repository import PedidosRepository
 from modules.administracion.repository import AdministracionRepository
 
+
 class PedidosTicketsService:
-#   Módulo 4 Completo: Lista Temporal (US013), Edición (US014), Ticket QR (US015) e Inactividad (US016).
+    """Coordina la sesión de compra temporal, validación de stock, código QR y purga por inactividad."""
 
     def __init__(self, repo: PedidosRepository = None, admin_repo: AdministracionRepository = None):
+        """Inicializa el servicio con los repositorios de pedidos y configuración operativa."""
         self.repo = repo or PedidosRepository()
         self.admin_repo = admin_repo or AdministracionRepository()
 
     def iniciar_sesion(self) -> dict:
+        """Crea una sesión de carrito nueva y devuelve su estado inicial."""
         id_sesion = self.repo.crear_sesion_carrito()
         return self.obtener_resumen_carrito(id_sesion)
 
     def obtener_resumen_carrito(self, id_sesion: str) -> dict:
+        """Calcula el resumen actualizado de líneas, unidades y subtotal de la sesión."""
         items = self.repo.obtener_items_carrito(id_sesion)
         total = round(sum(i["subtotal_linea"] for i in items), 2)
         total_unidades = sum(i["cantidad"] for i in items)
@@ -33,10 +40,13 @@ class PedidosTicketsService:
             "mensaje": "Tu lista de selección está vacía" if vacia else "Lista activa",
         }
 
-    # US013: Agregar productos disponibles a lista temporal (CA031-CA032)
     def agregar_producto(
         self, id_sesion: str, id_producto: int, cantidad: int = 1, origen_seleccion: str = "BUSQUEDA"
     ) -> dict:
+        """Agrega un producto con stock válido a la sesión temporal o incrementa su línea existente."""
+        if cantidad <= 0:
+            return {"agregado": False, "mensaje": "La cantidad debe ser mayor a cero."}
+
         prod = self.repo.obtener_producto_para_carrito(id_producto)
         if not prod:
             return {"agregado": False, "mensaje": "Producto no encontrado"}
@@ -54,13 +64,19 @@ class PedidosTicketsService:
                 "stock_maximo": prod["stock_actual"],
             }
 
-        origen_valido = origen_seleccion if origen_seleccion in ("BUSQUEDA", "IA_VISION", "IA_RECOMENDADOR") else "BUSQUEDA"
-        self.repo.insertar_o_incrementar_item(id_sesion, id_producto, cantidad, prod["precio_vigente"], origen_valido)
+        origen_valido = (
+            origen_seleccion
+            if origen_seleccion in ("BUSQUEDA", "IA_VISION", "IA_RECOMENDADOR")
+            else "BUSQUEDA"
+        )
+        self.repo.insertar_o_incrementar_item(
+            id_sesion, id_producto, cantidad, prod["precio_vigente"], origen_valido
+        )
         resumen = self.obtener_resumen_carrito(id_sesion)
         return {"agregado": True, "mensaje": "Producto agregado a tu lista temporal", **resumen}
 
-    # US014: Modificar cantidades con tope de stock o eliminar ítem (CA033-CA034)
     def modificar_cantidad_item(self, id_sesion: str, id_producto: int, nueva_cantidad: int) -> dict:
+        """Actualiza la cantidad de un artículo validando el tope real de stock en base de datos."""
         prod = self.repo.obtener_producto_para_carrito(id_producto)
         if not prod:
             return {"actualizado": False, "mensaje": "Producto no encontrado"}
@@ -69,7 +85,6 @@ class PedidosTicketsService:
             return self.eliminar_producto(id_sesion, id_producto)
 
         if nueva_cantidad > prod["stock_actual"]:
-            # CA034: Bloqueo por exceso de stock
             return {
                 "actualizado": False,
                 "bloqueado_por_stock": True,
@@ -79,17 +94,22 @@ class PedidosTicketsService:
             }
 
         self.repo.actualizar_cantidad_item(id_sesion, id_producto, nueva_cantidad)
-        return {"actualizado": True, "bloqueado_por_stock": False, "mensaje": "Cantidad actualizada", **self.obtener_resumen_carrito(id_sesion)}
+        return {
+            "actualizado": True,
+            "bloqueado_por_stock": False,
+            "mensaje": "Cantidad actualizada",
+            **self.obtener_resumen_carrito(id_sesion),
+        }
 
     def eliminar_producto(self, id_sesion: str, id_producto: int) -> dict:
+        """Retira un producto de la lista temporal y recalcula el total inmediatamente."""
         eliminado = self.repo.eliminar_item(id_sesion, id_producto)
         resumen = self.obtener_resumen_carrito(id_sesion)
         return {"eliminado": eliminado, "mensaje": "Producto retirado de la lista", **resumen}
 
-    # US015: Generar resumen de pedido y Código QR real (CA035-CA036)
     @staticmethod
     def generar_qr_base64(contenido: str) -> str:
-#       TA16-01 y TA16-02: Genera imagen PNG de código QR en Base64 usando qrcode.
+        """Codifica una cadena JSON en una imagen PNG de código QR en formato Data URI Base64."""
         qr = qrcode.QRCode(version=1, box_size=8, border=2)
         qr.add_data(contenido)
         qr.make(fit=True)
@@ -99,16 +119,29 @@ class PedidosTicketsService:
         return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("utf-8")
 
     def generar_ticket_y_qr(self, id_sesion: str) -> dict:
+        """Valida lista, precios y stock en vivo, persiste el ticket y genera su código QR."""
         resumen = self.obtener_resumen_carrito(id_sesion)
         if resumen["lista_vacia"]:
-            # CA036: Lista vacía -> impide emitir ticket
             return {
                 "generado": False,
                 "boton_generar_qr_habilitado": False,
                 "mensaje": "Tu lista de selección está vacía",
             }
 
-        codigo_ticket = f"TCK-2026-{uuid.uuid4().hex[:6].upper()}"
+        # Revalidación de existencias físicas vigentes antes de emitir el comprobante
+        for item in resumen["items"]:
+            if item["cantidad"] > item["stock_actual_bd"]:
+                return {
+                    "generado": False,
+                    "boton_generar_qr_habilitado": True,
+                    "mensaje": (
+                        f"Stock insuficiente para {item['nombre']} "
+                        f"(disponible en tienda: {item['stock_actual_bd']} unid.)."
+                    ),
+                }
+
+        anio_actual = datetime.now().year
+        codigo_ticket = f"TCK-{anio_actual}-{uuid.uuid4().hex[:6].upper()}"
         payload_dict = {
             "codigo_ticket": codigo_ticket,
             "total": resumen["subtotal_acumulado"],
@@ -135,9 +168,8 @@ class PedidosTicketsService:
             "mensaje": "Ticket y código QR generados exitosamente. Preséntalos en caja.",
         }
 
-    # US016: Control de Inactividad y Purga Automática de Sesión (CA037-CA039)
-    def evaluar_inactividad_sesion(self, id_sesion: str, segundos_simulados: int = None) -> dict:
-#       TA17-01 y TA17-02 / CA037 y CA038: Evalúa inactividad, emite alerta o purga sesión.
+    def evaluar_inactividad_sesion(self, id_sesion: str, segundos_transcurridos: int = None) -> dict:
+        """Evalúa el tiempo sin interacción de la sesión para alertar o ejecutar purga automática."""
         sesion = self.repo.obtener_sesion(id_sesion)
         if not sesion:
             return {"estado": "NO_ENCONTRADA"}
@@ -145,10 +177,13 @@ class PedidosTicketsService:
         config = self.admin_repo.obtener_configuracion_kiosco()
         umbral_inact = int(config["tiempo_inactividad_seg"])
         umbral_alerta = int(config["tiempo_alerta_regresiva_seg"])
-        transcurrido = segundos_simulados if segundos_simulados is not None else sesion["segundos_inactivo"]
+        transcurrido = (
+            segundos_transcurridos
+            if segundos_transcurridos is not None
+            else sesion["segundos_inactivo"]
+        )
 
         if transcurrido >= (umbral_inact + umbral_alerta):
-            # CA038: Conteo llegó a 0 -> Purga lista temporal y reinicia
             self.repo.purgar_y_expirar_sesion(id_sesion)
             return {
                 "estado": "REINICIADA",
@@ -159,7 +194,6 @@ class PedidosTicketsService:
             }
 
         if transcurrido >= umbral_inact:
-            # CA037: Mostrar ventana "¿Sigues ahí?" con cuenta regresiva de 10 s
             restante = (umbral_inact + umbral_alerta) - transcurrido
             return {
                 "estado": "ADVERTENCIA",
@@ -177,7 +211,7 @@ class PedidosTicketsService:
         }
 
     def cancelar_inactividad_ping(self, id_sesion: str) -> dict:
-#       CA039: Reinicia cronómetro de inactividad conservando intacta la lista temporal.
+        """Reinicia el cronómetro de inactividad manteniendo intacta la lista de selección."""
         self.repo.registrar_interaccion_sesion(id_sesion)
         resumen = self.obtener_resumen_carrito(id_sesion)
         return {

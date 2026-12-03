@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>COMERCIAL SERNAQUE | Panel de Administración</title>
+    <title>Panel de Administración | Gestión de Catálogo y Kiosco</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
 </head>
 <body>
-    <!-- PANTALLA DE BLOQUEO OBLIGATORIO CON PIN ANTES DE MOSTRAR CONTROLES  -->
+    <!-- Pantalla de bloqueo obligatorio hasta autenticar con PIN -->
     <div id="lockScreenAdmin" class="modal-backdrop" style="z-index:600; background:#07192b;">
         <div class="modal-dialog" style="max-width:460px; text-align:center;">
             <div class="modal-top" style="justify-content:center;">
@@ -18,10 +18,11 @@
             </div>
             <div class="modal-content-body">
                 <p style="color:#475569; margin-bottom:1.1rem; font-size:0.93rem;">
-                    Todas las funciones de gestión de catálogo, cupones y modo mantenimiento están protegidas. Introduce el <strong>PIN de Administrador</strong> para continuar.
+                    Las funciones de gestión de catálogo, cupones, reportes y modo mantenimiento están protegidas. Introduce el <strong>PIN de Administrador</strong> para continuar.
                 </p>
                 <div class="form-grid-inline">
-                    <input type="password" id="inputPinLockScreen" placeholder="PIN Administrador"
+                    <input type="password" id="inputPinLockScreen" placeholder="PIN de administrador"
+                           autocomplete="current-password"
                            onkeydown="if(event.key === 'Enter') desbloquearPanelAdminDesdeLockScreen()">
                     <button class="btn btn-ocean" onclick="desbloquearPanelAdminDesdeLockScreen()">🔓 Desbloquear</button>
                 </div>
@@ -35,23 +36,22 @@
         </div>
     </div>
 
-    <!-- HEADER DEL ADMINISTRADOR                                            -->
+    <!-- Barra superior administrativa -->
     <header class="main-header">
         <div class="header-container">
             <div class="header-left-group">
-                <a href="/" class="brand-logo" data-scrum="Regresar al Kiosco Público">
+                <a href="/" class="brand-logo">
                     <div class="logo-emblem">🎣</div>
                     <div class="brand-text">
-                        <span class="brand-title"><strong>COMERCIAL SERNAQUE</strong></span>
-                        <span class="brand-subtitle">Módulo Administrativo · Gestión de Catálogo & Kiosco</span>
+                        <span class="brand-title"><strong id="nombreTiendaAdminHeader">COMERCIAL SERNAQUE</strong></span>
+                        <span class="brand-subtitle">Módulo Administrativo · Gestión de Catálogo &amp; Kiosco</span>
                     </div>
                 </a>
             </div>
 
             <div class="header-admin-corner" style="gap:0.65rem;">
                 <button class="btn btn-outline-teal" style="color:#5eead4; border-color:#5eead4;"
-                        onclick="bloquearYCerrarSesionAdmin()"
-                        data-scrum="Bloquear panel administrativo y volver al Kiosco">
+                        onclick="bloquearYCerrarSesionAdmin()">
                     🔒 Bloquear y Salir
                 </button>
                 <a href="/" class="btn btn-sand" style="text-decoration:none;">
@@ -61,70 +61,59 @@
         </div>
     </header>
 
-    <!-- CONTENIDO ADMINISTRATIVO (OCULTO HASTA VALIDAR PIN)                 -->
+    <!-- Panel administrativo principal -->
     <main id="contenidoAdminProtegido" class="main-container hidden">
         <div class="admin-banner">
             <div>
                 <span class="nautical-pill">🛠️ SESIÓN ADMINISTRATIVA ACTIVA</span>
-                <h2 data-scrum="EPIC03 & EPIC05 · Gestión de Catálogo, Etiquetas, Cupones y Modo Mantenimiento">
-                    Panel de Control de Catálogo, Etiquetado IA y Precios
-                </h2>
-                <p>Administra el estado operativo del kiosco, indexa etiquetas técnicas y gestiona descuentos por SKU.</p>
+                <h2>Panel de Control de Catálogo, Etiquetado IA y Precios</h2>
+                <p>Administra el estado operativo del kiosco, indexa etiquetas técnicas, gestiona cupones y supervisa analítica de uso.</p>
             </div>
         </div>
 
-        <!-- 1. Control Operativo del Kiosco (Modo Mantenimiento - US017) -->
-        <div class="surface-card">
+        <!-- 1. Control Operativo del Kiosco (Modo Mantenimiento) -->
+        <section class="surface-card">
             <div class="card-header-bar" style="margin-bottom:0.5rem;">
                 <div>
-                    <h3 class="section-title" data-scrum="US017 / CA040 & CA041 · Control de modo Fuera de Servicio / Mantenimiento">
-                        🔒 Control Operativo del Kiosco (Modo Mantenimiento)
-                    </h3>
-                    <p class="section-subtitle">Bloquea temporalmente las consultas públicas del kiosco mientras actualizas inventario o modelos.</p>
+                    <h3 class="section-title">🔒 Control Operativo del Kiosco (Modo Mantenimiento)</h3>
+                    <p class="section-subtitle">Bloquea temporalmente las consultas públicas mientras se actualiza el catálogo o los modelos.</p>
                 </div>
                 <span id="badgeEstadoMantenimientoAdmin" class="stock-badge stock-verde">● Kiosco Operativo</span>
             </div>
             <div class="form-grid-inline" style="margin-top:0.75rem; align-items:center;">
-                <input type="password" id="inputPinMantenimiento" placeholder="Confirma PIN de Administrador" style="max-width:250px;">
+                <input type="password" id="inputPinMantenimiento" placeholder="Confirma PIN de administrador" style="max-width:250px;">
                 <button class="btn btn-ocean" onclick="cambiarModoMantenimientoUI(true)">⛔ Activar Mantenimiento</button>
                 <button class="btn btn-outline-teal" onclick="cambiarModoMantenimientoUI(false)">✅ Reactivar Servicio</button>
                 <span id="feedbackMantenimiento" class="inline-feedback"></span>
             </div>
-        </div>
+        </section>
 
-        <!-- 1B. Configuración del Temporizador de Inactividad (US016) -->
-        <div class="surface-card">
-            <h3 class="section-title" data-scrum="US016 / CA037-CA039 · Configurar temporizador de reinicio automático por inactividad">
-                ⏱️ Temporizador de Reinicio Automático por Inactividad
-            </h3>
+        <!-- 2. Configuración del Temporizador de Inactividad -->
+        <section class="surface-card">
+            <h3 class="section-title">⏱️ Temporizador de Reinicio Automático por Inactividad</h3>
             <div class="form-grid-inline" style="margin-top:0.75rem; align-items:center; flex-wrap:wrap;">
-                <label>Inactividad (seg):</label>
-                <input type="number" id="inputSegInactividad" value="60" min="10" style="max-width:120px;">
-                <label>Aviso regresivo (seg):</label>
-                <input type="number" id="inputSegAlerta" value="10" min="5" style="max-width:120px;">
+                <label for="inputSegInactividad">Inactividad (seg):</label>
+                <input type="number" id="inputSegInactividad" min="10" style="max-width:120px;">
+                <label for="inputSegAlerta">Aviso regresivo (seg):</label>
+                <input type="number" id="inputSegAlerta" min="5" style="max-width:120px;">
                 <button class="btn btn-ocean" onclick="guardarConfigInactividadUI()">💾 Guardar Temporizador</button>
                 <span id="feedbackInactividad" class="inline-feedback"></span>
             </div>
-        </div>
+        </section>
 
-        <!-- 2. Etiquetado Técnico + Gestión Modular de Cupones -->
+        <!-- 3. Etiquetado Técnico y Gestión Modular de Cupones -->
         <div class="admin-panels-grid">
-            <!-- Columna 1: Clasificación y Etiquetado Técnico -->
-            <div class="surface-card">
-                <h3 class="section-title" data-scrum="US009 · Clasificar y etiquetar productos por categorías y atributos técnicos">
-                    🏷️ Clasificación y Etiquetado Técnico para IA
-                </h3>
-                <p class="section-subtitle">Las etiquetas indexadas permiten encontrar artículos rápidamente desde el buscador del kiosco.</p>
+            <section class="surface-card">
+                <h3 class="section-title">🏷️ Clasificación y Etiquetado Técnico</h3>
+                <p class="section-subtitle">Las etiquetas indexadas permiten localizar artículos con precisión en el buscador y motor de IA.</p>
 
                 <div class="admin-form-section">
-                    <h4 data-scrum="US009 / CA022 · Sugerencia automática de etiquetas al registrar descripción">
-                        1. Asistente de Etiquetado por IA (Experimental / Pre-API)
-                    </h4>
-                    <label for="txtDescripcionIA">Ingresa la descripción técnica de un artículo para detectar etiquetas:</label>
+                    <h4>1. Asistente de Sugerencia Automática de Etiquetas</h4>
+                    <label for="txtDescripcionIA">Ingresa la descripción técnica de un artículo para detectar etiquetas normalizadas:</label>
                     <textarea id="txtDescripcionIA" rows="2"
-                              placeholder="Escribe aquí la descripción técnica del producto (ej. Caña ligera para trucha en río modalidad spinning)..."></textarea>
+                              placeholder="Describe especie objetivo, entorno o modalidad de uso del producto..."></textarea>
                     <div class="action-buttons-row">
-                        <button class="btn btn-ocean" onclick="sugerirEtiquetasIA()">✨ Analizar Texto con IA</button>
+                        <button class="btn btn-ocean" onclick="sugerirEtiquetasIA()">✨ Analizar Descripción</button>
                         <button class="btn btn-sand" onclick="limpiarAsistenteIA()">Limpiar</button>
                     </div>
                     <div id="resultadoSugerenciasIA" class="tags-cloud"></div>
@@ -133,13 +122,11 @@
                 <div class="divider"></div>
 
                 <div class="admin-form-section">
-                    <h4 data-scrum="US009 / CA021 · Creación manual de nuevas etiquetas técnicas en el catálogo">
-                        2. Crear Nueva Etiqueta Técnica Manualmente
-                    </h4>
+                    <h4>2. Crear Nueva Etiqueta Técnica</h4>
                     <div class="form-grid-2">
                         <div>
                             <label for="inputNuevaEtiquetaNombre">Nombre de la Etiqueta:</label>
-                            <input type="text" id="inputNuevaEtiquetaNombre" placeholder="Ej. Róbalo, Jigging, Alta Mar...">
+                            <input type="text" id="inputNuevaEtiquetaNombre" placeholder="Nombre de la etiqueta">
                         </div>
                         <div>
                             <label for="selectNuevaEtiquetaTipo">Categoría / Tipo:</label>
@@ -160,9 +147,7 @@
                 <div class="divider"></div>
 
                 <div class="admin-form-section">
-                    <h4 data-scrum="US009 / CA021 & CA023 · Administración interactiva de etiquetas por producto">
-                        3. Administrar Etiquetas Indexadas por Producto
-                    </h4>
+                    <h4>3. Administrar Etiquetas Indexadas por Producto</h4>
                     <label for="selectProdEtiqueta">Selecciona un producto del catálogo:</label>
                     <select id="selectProdEtiqueta" onchange="mostrarResumenEtiquetasProducto()"></select>
 
@@ -172,39 +157,36 @@
                     </div>
 
                     <button class="btn btn-ocean" onclick="abrirModalGestionEtiquetas()">
-                        🗂️ Administrar Etiquetas en Ventana Flotante
+                        🗂️ Administrar Etiquetas del Producto
                     </button>
                 </div>
-            </div>
+            </section>
 
-            <!-- Columna 2: Gestión de Cupones y Selección por Marca -> Tipo -> SKU -->
-            <div class="surface-card">
+            <section class="surface-card">
                 <div class="card-header-bar" style="margin-bottom:0.5rem;">
                     <div>
-                        <h3 class="section-title" data-scrum="US012 · Sincronizar precios y gestionar descuentos modulares">
-                            🎟️ Gestión Modular de Cupones y Descuentos por SKU
-                        </h3>
-                        <p class="section-subtitle">Selecciona un cupón y aplícalo por Marca, Tipo de Producto y SKU individual.</p>
+                        <h3 class="section-title">🎟️ Gestión Modular de Cupones y Descuentos</h3>
+                        <p class="section-subtitle">Selecciona un cupón y aplícalo por marca, categoría y SKU individual.</p>
                     </div>
                     <button class="btn btn-ocean" onclick="abrirModalCrearCupon()">➕ Crear Nuevo Cupón</button>
                 </div>
 
                 <div class="admin-form-section">
                     <h4>1. Elegir Cupón a Aplicar</h4>
-                    <label for="selectCuponActivo">Selecciona un cupón del catálogo:</label>
+                    <label for="selectCuponActivo">Selecciona un cupón registrado:</label>
                     <select id="selectCuponActivo" onchange="actualizarElegibilidadProductosSegunCupon()"></select>
                     <div id="infoReglaCuponSeleccionado" class="coupon-rule-banner"></div>
                 </div>
 
                 <div class="admin-form-section">
-                    <h4>2. Seleccionar Producto por Marca, Tipo y SKU Individual</h4>
+                    <h4>2. Seleccionar Producto por Marca, Categoría y SKU</h4>
                     <div class="form-grid-3">
                         <div>
                             <label for="selectFiltroMarca">Marca:</label>
                             <select id="selectFiltroMarca" onchange="actualizarSelectorTiposPorMarca()"></select>
                         </div>
                         <div>
-                            <label for="selectFiltroTipo">Subproducto / Tipo:</label>
+                            <label for="selectFiltroTipo">Categoría / Tipo:</label>
                             <select id="selectFiltroTipo" onchange="actualizarSelectorSKUsPorMarcaYTipo()"></select>
                         </div>
                         <div>
@@ -219,37 +201,32 @@
                     </div>
                     <div id="mensajeResultadoCupon" class="inline-feedback"></div>
                 </div>
-            </div>
+            </section>
         </div>
 
-        <!-- 3. Tabla Completa de Auditoría de Precios -->
-        <div class="surface-card">
+        <!-- 4. Tabla General de Auditoría de Precios e Inventario -->
+        <section class="surface-card">
             <div class="card-header-bar">
                 <div>
-                    <h3 class="section-title" data-scrum="US012 / CA029 & CA030 · Auditoría en tiempo real de todos los productos del catálogo">
-                        📊 Tabla General de Auditoría de Precios e Inventario en BD Central
-                    </h3>
-                    <p class="section-subtitle">Visualiza todos los productos registrados con su SKU único, stock disponible, precio actual, precio promocional y cupón activo.</p>
+                    <h3 class="section-title">📊 Auditoría de Precios e Inventario en Tiempo Real</h3>
+                    <p class="section-subtitle">Consulta todos los productos activos con SKU, existencias físicas, precio regular, promoción y cupón vigente.</p>
                 </div>
                 <button class="btn btn-outline-teal" onclick="cargarDatosAuditoriaYCupones()">🔄 Refrescar Tabla</button>
             </div>
             <div id="contenedorTablaAuditoriaPrecios" class="audit-table-wrapper"></div>
-        </div>
+        </section>
 
-        <!-- 4. Tablero de Analítica: Reportes de Búsquedas (US018) y Conversión IA (US019) -->
-        <div class="surface-card">
+        <!-- 5. Tablero de Analítica: Demanda y Conversión de la IA -->
+        <section class="surface-card">
             <div class="card-header-bar">
                 <div>
-                    <h3 class="section-title" data-scrum="US018 & US019 / CA042-CA045 · Reportes de demanda y tasa de conversión de la IA">
-                        📈 Tablero de Analítica: Demanda de Productos y Conversión de la IA
-                    </h3>
-                    <p class="section-subtitle">Analiza los términos e imágenes más consultados, la demanda insatisfecha sin stock y el retorno de la IA.</p>
+                    <h3 class="section-title">📈 Tablero de Analítica: Demanda y Conversión de IA</h3>
+                    <p class="section-subtitle">Supervisa los términos, categorías e imágenes más buscados, la demanda sin stock y la conversión en tickets.</p>
                 </div>
                 <button class="btn btn-outline-teal" onclick="cargarReportesAnaliticaAdmin()">🔄 Actualizar Métricas</button>
             </div>
 
-            <!-- KPIs Conversión IA (US019) -->
-            <div class="kpi-grid" data-scrum="US019 / CA044-CA045 · Efectividad y conversión de recomendaciones y visión IA">
+            <div class="kpi-grid">
                 <div class="kpi-card">
                     <small>Consultas Totales a la IA</small>
                     <strong id="kpiTotalConsultasIA">0</strong>
@@ -264,13 +241,12 @@
                 </div>
             </div>
 
-            <!-- Filtros y Tabla de Reportes de Búsquedas (US018) -->
             <div class="form-grid-inline" style="margin-bottom:0.85rem; align-items:center; flex-wrap:wrap;">
-                <label>Desde:</label>
+                <label for="filtroFechaIniReporte">Desde:</label>
                 <input type="date" id="filtroFechaIniReporte" style="max-width:170px;">
-                <label>Hasta:</label>
+                <label for="filtroFechaFinReporte">Hasta:</label>
                 <input type="date" id="filtroFechaFinReporte" style="max-width:170px;">
-                <label class="stock-toggle" data-scrum="US018 / CA043 · Filtrar únicamente búsquedas sin stock o sin coincidencias">
+                <label class="stock-toggle">
                     <input type="checkbox" id="chkSoloDemandaInsatisfecha" onchange="cargarReportesAnaliticaAdmin()">
                     <span>Solo Demanda Insatisfecha (Sin stock / Sin coincidencias)</span>
                 </label>
@@ -278,10 +254,10 @@
             </div>
 
             <div id="contenedorTablaReportesBusquedas" class="audit-table-wrapper"></div>
-        </div>
+        </section>
     </main>
 
-    <!-- MODAL ETIQUETAS DEL PRODUCTO -->
+    <!-- Modal: Edición de etiquetas del producto -->
     <div id="modalGestionEtiquetas" class="modal-backdrop hidden" onclick="cerrarModalGestionEtiquetas()">
         <div class="modal-dialog" onclick="event.stopPropagation()">
             <div class="modal-top">
@@ -298,27 +274,27 @@
                     <div id="contenedorChipsEditables" class="editable-tags-box"></div>
                 </div>
                 <div class="tag-editor-section" style="margin-top:1.25rem;">
-                    <label class="editor-label">Vincular etiqueta existente:</label>
+                    <label class="editor-label" for="selectAgregarEtiquetaModal">Vincular etiqueta existente:</label>
                     <div class="form-grid-inline">
                         <select id="selectAgregarEtiquetaModal"></select>
                         <button class="btn btn-outline-teal" onclick="agregarEtiquetaEnBorradorModal()">➕ Añadir</button>
                     </div>
                 </div>
                 <div class="modal-footer-actions">
-                    <button class="btn btn-sand" onclick="cerrarModalGestionEtiquetas()">Descartar / No Guardar</button>
+                    <button class="btn btn-sand" onclick="cerrarModalGestionEtiquetas()">Cancelar</button>
                     <button class="btn btn-ocean" onclick="guardarCambiosEtiquetasModal()">💾 Guardar Cambios</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- MODAL CREAR CUPÓN -->
+    <!-- Modal: Registro de nuevo cupón de descuento -->
     <div id="modalCrearCupon" class="modal-backdrop hidden" onclick="cerrarModalCrearCupon()">
         <div class="modal-dialog" onclick="event.stopPropagation()">
             <div class="modal-top">
                 <div>
                     <span class="nautical-pill">🎟️ NUEVO CUPÓN DE DESCUENTO</span>
-                    <h2>Registrar Cupón Modular en Base de Datos</h2>
+                    <h2>Registrar Cupón en Base de Datos</h2>
                 </div>
                 <button class="modal-close-btn" onclick="cerrarModalCrearCupon()">✕</button>
             </div>
@@ -327,16 +303,16 @@
                     <div class="form-grid-2">
                         <div>
                             <label for="inputCuponNombre">Nombre del Cupón:</label>
-                            <input type="text" id="inputCuponNombre" placeholder="Ej. Bono Especial Verano S/ 50">
+                            <input type="text" id="inputCuponNombre" placeholder="Nombre comercial del cupón">
                         </div>
                         <div>
                             <label for="inputCuponCodigo">Código Único:</label>
-                            <input type="text" id="inputCuponCodigo" placeholder="Ej. VERANO-50">
+                            <input type="text" id="inputCuponCodigo" placeholder="Código identificador único">
                         </div>
                     </div>
                     <div>
-                        <label for="inputCuponDescripcion">¿Qué hace este cupón? (Descripción):</label>
-                        <input type="text" id="inputCuponDescripcion" placeholder="Ej. Descuenta S/ 50 en artículos con precio superior a S/ 50">
+                        <label for="inputCuponDescripcion">Descripción de la Regla:</label>
+                        <input type="text" id="inputCuponDescripcion" placeholder="Describe las condiciones y beneficio del cupón">
                     </div>
                     <div class="form-grid-2">
                         <div>
@@ -344,12 +320,12 @@
                             <select id="selectCuponTipo" onchange="ajustarInputValorSegunTipoCupon()">
                                 <option value="MONTO_FIJO">Descuento de Monto Fijo (S/)</option>
                                 <option value="PORCENTAJE">Descuento Porcentual (%)</option>
-                                <option value="PROMO_2X1">Promoción 2x1 (Deja producto bonificado en S/ 0.00)</option>
+                                <option value="PROMO_2X1">Promoción 2x1 (Unidad bonificada en S/ 0.00)</option>
                             </select>
                         </div>
                         <div>
                             <label for="inputCuponValor">Valor del Descuento:</label>
-                            <input type="number" id="inputCuponValor" value="50" min="0" step="0.50">
+                            <input type="number" id="inputCuponValor" placeholder="0.00" min="0" step="0.50">
                         </div>
                     </div>
                 </div>
@@ -363,12 +339,12 @@
 
     <footer class="site-footer">
         <div class="footer-bottom">
-            <span>© 2026 COMERCIAL SERNAQUE · Panel de Gestión Administrativa.</span>
+            <span id="copyrightAdminFooter">© Panel de Gestión Administrativa.</span>
             <a href="/">🛒 Volver al Kiosco Público</a>
         </div>
     </footer>
 
-    <div id="scrumDelayedTooltip" class="scrum-tooltip hidden"></div>
+    <div id="toastNotificacion" class="toast-notification hidden" role="status" aria-live="polite"></div>
 
     <script src="{{ url_for('static', filename='js/common.js') }}"></script>
     <script src="{{ url_for('static', filename='js/admin_panel.js') }}"></script>
