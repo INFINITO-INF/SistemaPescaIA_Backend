@@ -73,7 +73,7 @@ class PedidosTicketsService:
             id_sesion, id_producto, cantidad, prod["precio_vigente"], origen_valido
         )
         resumen = self.obtener_resumen_carrito(id_sesion)
-        return {"agregado": True, "mensaje": "Producto agregado a tu lista temporal", **resumen}
+        return {**resumen, "agregado": True, "mensaje": "Producto agregado a tu lista temporal"}
 
     def modificar_cantidad_item(self, id_sesion: str, id_producto: int, nueva_cantidad: int) -> dict:
         """Actualiza la cantidad de un artículo validando el tope real de stock en base de datos."""
@@ -86,26 +86,26 @@ class PedidosTicketsService:
 
         if nueva_cantidad > prod["stock_actual"]:
             return {
+                **self.obtener_resumen_carrito(id_sesion),
                 "actualizado": False,
                 "bloqueado_por_stock": True,
                 "mensaje": "Cantidad máxima disponible alcanzada",
                 "stock_maximo": prod["stock_actual"],
-                **self.obtener_resumen_carrito(id_sesion),
             }
 
         self.repo.actualizar_cantidad_item(id_sesion, id_producto, nueva_cantidad)
         return {
+            **self.obtener_resumen_carrito(id_sesion),
             "actualizado": True,
             "bloqueado_por_stock": False,
             "mensaje": "Cantidad actualizada",
-            **self.obtener_resumen_carrito(id_sesion),
         }
 
     def eliminar_producto(self, id_sesion: str, id_producto: int) -> dict:
         """Retira un producto de la lista temporal y recalcula el total inmediatamente."""
         eliminado = self.repo.eliminar_item(id_sesion, id_producto)
         resumen = self.obtener_resumen_carrito(id_sesion)
-        return {"eliminado": eliminado, "mensaje": "Producto retirado de la lista", **resumen}
+        return {**resumen, "eliminado": eliminado, "mensaje": "Producto retirado de la lista"}
 
     @staticmethod
     def generar_qr_base64(contenido: str) -> str:
@@ -215,8 +215,8 @@ class PedidosTicketsService:
         self.repo.registrar_interaccion_sesion(id_sesion)
         resumen = self.obtener_resumen_carrito(id_sesion)
         return {
+            **resumen,
             "advertencia_cancelada": True,
             "cronometro_reiniciado": True,
             "mensaje": "Sesión continuada. Tu lista de compra se mantiene intacta.",
-            **resumen,
         }
