@@ -1,16 +1,24 @@
+"""Repositorio de persistencia en SQL Server para configuración operativa y analítica."""
+
 from config.database import DatabaseConnection
+from config.settings import Settings
+
 
 class AdministracionRepository:
+    """Gestiona la tabla Configuracion_Kiosco y las consultas de reportes administrativos."""
 
     def __init__(self, db: DatabaseConnection = None):
+        """Inicializa el repositorio con la conexión configurada."""
         self.db = db or DatabaseConnection()
 
     def obtener_configuracion_kiosco(self) -> dict:
+        """Lee los parámetros operativos y metadatos institucionales desde SQL Server."""
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
                 """
-                SELECT tiempo_inactividad_seg, tiempo_alerta_regresiva_seg,
+                SELECT nombre_tienda, direccion_tienda, telefono_tienda, nombre_terminal,
+                       tiempo_inactividad_seg, tiempo_alerta_regresiva_seg,
                        modo_mantenimiento, pin_administrador_hash, mensaje_mantenimiento
                 FROM Configuracion_Kiosco
                 WHERE id_config = 1
@@ -19,13 +27,21 @@ class AdministracionRepository:
             row = cursor.fetchone()
             if not row:
                 return {
+                    "nombre_tienda": "Tienda de Pesca",
+                    "direccion_tienda": "",
+                    "telefono_tienda": "",
+                    "nombre_terminal": "Kiosco Autoservicio",
                     "tiempo_inactividad_seg": 60,
                     "tiempo_alerta_regresiva_seg": 10,
                     "modo_mantenimiento": False,
-                    "pin_administrador_hash": "Nova56712",
+                    "pin_administrador_hash": Settings.ADMIN_PIN_HASH_FALLBACK,
                     "mensaje_mantenimiento": "Sistema en actualización, consulte en mostrador",
                 }
             return {
+                "nombre_tienda": row.nombre_tienda,
+                "direccion_tienda": row.direccion_tienda,
+                "telefono_tienda": row.telefono_tienda,
+                "nombre_terminal": row.nombre_terminal,
                 "tiempo_inactividad_seg": row.tiempo_inactividad_seg,
                 "tiempo_alerta_regresiva_seg": row.tiempo_alerta_regresiva_seg,
                 "modo_mantenimiento": bool(row.modo_mantenimiento),
@@ -34,6 +50,7 @@ class AdministracionRepository:
             }
 
     def actualizar_modo_mantenimiento(self, activar: bool) -> bool:
+        """Activa o desactiva el bloqueo por mantenimiento en base de datos."""
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -44,8 +61,10 @@ class AdministracionRepository:
             conn.commit()
             return actualizado
 
-    def actualizar_temporizador_inactividad(self, tiempo_inactividad_seg: int, tiempo_alerta_seg: int) -> bool:
-#       US016: Guarda configuración de temporizador de inactividad en SQL Server.
+    def actualizar_temporizador_inactividad(
+        self, tiempo_inactividad_seg: int, tiempo_alerta_seg: int
+    ) -> bool:
+        """Actualiza los umbrales de inactividad y cuenta regresiva del kiosco."""
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -61,9 +80,12 @@ class AdministracionRepository:
             return ok
 
     def obtener_reporte_busquedas(
-        self, fecha_inicio: str = None, fecha_fin: str = None, solo_sin_stock_o_resultados: bool = False
+        self,
+        fecha_inicio: str = None,
+        fecha_fin: str = None,
+        solo_sin_stock_o_resultados: bool = False,
     ) -> list[dict]:
-#       TA18-02 / US018 (CA042 y CA043): Ranking de términos, categorías e imágenes o demanda insatisfecha.
+        """Genera el ranking de términos, categorías e imágenes más buscados o demanda insatisfecha."""
         condiciones = ["1 = 1"]
         params = []
         if fecha_inicio:
@@ -101,8 +123,10 @@ class AdministracionRepository:
                 for r in cursor.fetchall()
             ]
 
-    def obtener_metricas_conversion_ia(self, fecha_inicio: str = None, fecha_fin: str = None) -> dict:
-#       TA19-02 / US019 (CA044 y CA045): Calcula consultas IA vs convertidas en ticket.
+    def obtener_metricas_conversion_ia(
+        self, fecha_inicio: str = None, fecha_fin: str = None
+    ) -> dict:
+        """Calcula el volumen de consultas a la IA, conversiones en ticket y tasa porcentual."""
         condiciones = ["tipo_evento IN ('IMAGEN_IA', 'RECOMENDACION_IA')"]
         params = []
         if fecha_inicio:

@@ -1,8 +1,13 @@
+"""Modelos de transferencia de datos (DTO) del módulo de catálogo e inventario."""
+
 from dataclasses import dataclass
 from typing import Optional
 
+
 @dataclass
 class ProductoDTO:
+    """Representa la estructura normalizada de un artículo del catálogo."""
+
     id_producto: int
     sku: str
     nombre: str

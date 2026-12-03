@@ -1,50 +1,50 @@
+"""Lógica de negocio para gestión de catálogo, stock en tiempo real, fichas, etiquetas y cupones."""
+
 from config.settings import Settings
 from modules.catalogo_inventario.repository import CatalogoRepository
 
-class CatalogoInventarioService:
-#   Lógica de negocio de Catálogo, Etiquetas, Imágenes Grupales y Cupones Modulares.
 
-    REGLAS_ETIQUETADO_IA = {
-        "trucha": {"id_etiqueta": 1, "nombre_etiqueta": "Trucha", "tipo_etiqueta": "Especie"},
-        "corvina": {"id_etiqueta": 2, "nombre_etiqueta": "Corvina", "tipo_etiqueta": "Especie"},
-        "lenguado": {"id_etiqueta": 3, "nombre_etiqueta": "Lenguado", "tipo_etiqueta": "Especie"},
-        "spinning": {"id_etiqueta": 4, "nombre_etiqueta": "Spinning", "tipo_etiqueta": "Modalidad"},
-        "surfcasting": {"id_etiqueta": 5, "nombre_etiqueta": "Surfcasting", "tipo_etiqueta": "Modalidad"},
-        "río": {"id_etiqueta": 6, "nombre_etiqueta": "Agua Dulce / Río", "tipo_etiqueta": "Entorno"},
-        "laguna": {"id_etiqueta": 6, "nombre_etiqueta": "Agua Dulce / Río", "tipo_etiqueta": "Entorno"},
-        "playa": {"id_etiqueta": 7, "nombre_etiqueta": "Mar / Orilla", "tipo_etiqueta": "Entorno"},
-        "orilla": {"id_etiqueta": 7, "nombre_etiqueta": "Mar / Orilla", "tipo_etiqueta": "Entorno"},
-    }
+class CatalogoInventarioService:
+    """Coordina las reglas de negocio del módulo de catálogo e inventario."""
 
     def __init__(self, repo: CatalogoRepository = None):
+        """Inicializa el servicio con el repositorio de catálogo."""
         self.repo = repo or CatalogoRepository()
 
     def listar_resumen_productos(self) -> list[dict]:
-#       Retorna la tabla completa de productos reales en inventario con su estado de precios.
+        """Devuelve la lista completa de productos activos con su estado de stock y precios."""
         return self.repo.obtener_todos_los_productos_auditoria()
 
     def obtener_arbol_marca_categoria_productos(self) -> dict:
-#       Organiza los productos jerárquicamente por: Marca -> Tipo/Categoría -> Lista de SKUs individuales.
+        """Agrupa los productos activos jerárquicamente por marca, categoría y SKU individual."""
         productos = self.repo.obtener_todos_los_productos_auditoria()
         arbol = {}
-        for p in productos:
-            marca = p["marca"]
-            categoria = p["categoria"]
-            arbol.setdefault(marca, {}).setdefault(categoria, []).append(p)
+        for prod in productos:
+            arbol.setdefault(prod["marca"], {}).setdefault(prod["categoria"], []).append(prod)
         return arbol
 
-    # GESTIÓN MODULAR DE CUPONES Y REGLAS DE ELEGIBILIDAD
+    # ------------------------------------------------------------------
+    # Gestión de cupones y reglas de elegibilidad
+    # ------------------------------------------------------------------
+
     def listar_cupones_disponibles(self) -> list[dict]:
+        """Lista los cupones de descuento activos disponibles para asignación."""
         return self.repo.listar_cupones()
 
-    def crear_nuevo_cupon(self, codigo: str, nombre: str, descripcion: str, tipo: str, valor: float) -> dict:
+    def crear_nuevo_cupon(
+        self, codigo: str, nombre: str, descripcion: str, tipo: str, valor: float
+    ) -> dict:
+        """Valida y registra un nuevo cupón de descuento en la base de datos."""
         codigo_limpio = (codigo or "").strip().upper()
         nombre_limpio = (nombre or "").strip()
         desc_limpia = (descripcion or "").strip()
         tipo_limpio = (tipo or "MONTO_FIJO").strip().upper()
 
         if not codigo_limpio or not nombre_limpio or not desc_limpia:
-            return {"creado": False, "mensaje": "Nombre, código y descripción de lo que hace el cupón son obligatorios."}
+            return {
+                "creado": False,
+                "mensaje": "Nombre, código y descripción del cupón son obligatorios.",
+            }
         if tipo_limpio not in ("MONTO_FIJO", "PORCENTAJE", "PROMO_2X1"):
             return {"creado": False, "mensaje": "Tipo de cupón no válido."}
         if float(valor) < 0:
@@ -53,11 +53,17 @@ class CatalogoInventarioService:
         return self.repo.crear_cupon(codigo_limpio, nombre_limpio, desc_limpia, tipo_limpio, float(valor))
 
     @staticmethod
-    def evaluar_elegibilidad_cupon(precio_unitario: float, tipo_descuento: str, valor_descuento: float) -> dict:
-#        Regla de negocio modular:
-#        - Si es PROMO_2X1: Permite que el producto llegue a S/ 0.00.
-#        - Si es MONTO_FIJO: El descuento NO puede ser mayor ni igual al precio regular del producto.
-#        - Si es PORCENTAJE: Permite hasta 99% en descuento normal, o 100% solo si es modalidad 2x1.
+    def evaluar_elegibilidad_cupon(
+        precio_unitario: float, tipo_descuento: str, valor_descuento: float
+    ) -> dict:
+        """
+        Evalúa si un cupón es aplicable a un artículo según su tipo y precio regular.
+
+        Reglas:
+        - ``PROMO_2X1``: bonifica la unidad promocional a S/ 0.00.
+        - ``MONTO_FIJO``: el precio regular debe ser estrictamente mayor al monto del descuento.
+        - ``PORCENTAJE``: el porcentaje debe encontrarse en el rango abierto (0, 100).
+        """
         precio = float(precio_unitario)
         valor = float(valor_descuento)
 
@@ -74,7 +80,7 @@ class CatalogoInventarioService:
                     "elegible": False,
                     "nuevo_precio_promocion": None,
                     "motivo": (
-                        f"Bloqueado: El producto cuesta S/ {precio:.2f} y el cupón descuenta S/ {valor:.2f}. "
+                        f"Bloqueado: el producto cuesta S/ {precio:.2f} y el cupón descuenta S/ {valor:.2f}. "
                         f"Requiere un precio mayor a S/ {valor:.2f}."
                     ),
                 }
@@ -89,7 +95,7 @@ class CatalogoInventarioService:
                 return {
                     "elegible": False,
                     "nuevo_precio_promocion": None,
-                    "motivo": "El porcentaje debe ser menor al 100% (para llegar a S/ 0.00 use PROMO_2X1).",
+                    "motivo": "El porcentaje debe ser mayor a 0% y menor al 100% (use PROMO_2X1 para S/ 0.00).",
                 }
             nuevo = round(precio * (1.0 - (valor / 100.0)), 2)
             return {
@@ -101,12 +107,11 @@ class CatalogoInventarioService:
         return {"elegible": False, "nuevo_precio_promocion": None, "motivo": "Tipo de cupón desconocido"}
 
     def aplicar_cupon_a_producto(self, id_producto: int, id_cupon: int | None) -> dict:
-#       Aplica o remueve un cupón sobre un SKU individual validando las reglas de negocio.
+        """Asigna o remueve un cupón en un SKU individual validando las reglas de elegibilidad."""
         prod = self.repo.obtener_precios_producto(id_producto)
         if not prod:
             return {"aplicado": False, "mensaje": "Producto no encontrado"}
 
-        # Si id_cupon es None o 0, removemos el cupón y restauramos su precio regular
         if not id_cupon:
             self.repo.guardar_cupon_en_producto(id_producto, None, None)
             return {
@@ -145,31 +150,69 @@ class CatalogoInventarioService:
             "mensaje": f"Cupón {cupon.codigo_cupon} aplicado a {prod.sku}. Nuevo precio: S/ {nuevo_precio:.2f}",
         }
 
-    # US009: Clasificar y etiquetar productos (CA021-CA023)
+    # ------------------------------------------------------------------
+    # Clasificación y etiquetado técnico (US009)
+    # ------------------------------------------------------------------
+
     def listar_todas_las_etiquetas(self) -> list[dict]:
+        """Obtiene todas las etiquetas técnicas normalizadas del catálogo."""
         return self.repo.obtener_catalogo_etiquetas()
 
-    def crear_etiqueta_tecnica(self, nombre_etiqueta: str, tipo_etiqueta: str) -> dict:
+    def crear_etiqueta_tecnica(
+        self, nombre_etiqueta: str, tipo_etiqueta: str, palabras_clave: str = ""
+    ) -> dict:
+        """Valida y registra una nueva etiqueta técnica en la base de datos."""
         nombre = (nombre_etiqueta or "").strip()
         tipo = (tipo_etiqueta or "General").strip()
         if not nombre:
             return {"creada": False, "mensaje": "El nombre de la etiqueta es obligatorio"}
-        return self.repo.crear_nueva_etiqueta(nombre, tipo)
+        return self.repo.crear_nueva_etiqueta(nombre, tipo, palabras_clave)
 
-    @classmethod
-    def sugerir_etiquetas_ia(cls, descripcion_tecnica: str) -> list[dict]:
+    @staticmethod
+    def sugerir_etiquetas_desde_catalogo(
+        descripcion_tecnica: str, catalogo_etiquetas: list[dict]
+    ) -> list[dict]:
+        """
+        Analiza una descripción técnica y sugiere etiquetas normalizadas a partir
+        del catálogo de etiquetas y sus palabras clave registradas.
+        """
         if not descripcion_tecnica or not descripcion_tecnica.strip():
             return []
+
         texto = descripcion_tecnica.lower()
         sugeridas = []
         ids_vistos = set()
-        for token, data_etiqueta in cls.REGLAS_ETIQUETADO_IA.items():
-            if token in texto and data_etiqueta["id_etiqueta"] not in ids_vistos:
-                sugeridas.append(data_etiqueta)
-                ids_vistos.add(data_etiqueta["id_etiqueta"])
+
+        for etiqueta in catalogo_etiquetas:
+            id_etiqueta = etiqueta["id_etiqueta"]
+            if id_etiqueta in ids_vistos:
+                continue
+
+            claves_raw = etiqueta.get("palabras_clave") or etiqueta.get("nombre_etiqueta", "")
+            tokens = [t.strip().lower() for t in claves_raw.split(",") if t.strip()]
+            nombre_norm = etiqueta.get("nombre_etiqueta", "").strip().lower()
+            if nombre_norm and nombre_norm not in tokens:
+                tokens.append(nombre_norm)
+
+            if any(token in texto for token in tokens):
+                sugeridas.append({
+                    "id_etiqueta": id_etiqueta,
+                    "nombre_etiqueta": etiqueta["nombre_etiqueta"],
+                    "tipo_etiqueta": etiqueta["tipo_etiqueta"],
+                })
+                ids_vistos.add(id_etiqueta)
+
         return sugeridas
 
+    def sugerir_etiquetas_ia(self, descripcion_tecnica: str) -> list[dict]:
+        """Consulta las etiquetas normalizadas en la base de datos y sugiere coincidencias."""
+        if not descripcion_tecnica or not descripcion_tecnica.strip():
+            return []
+        catalogo = self.repo.obtener_catalogo_etiquetas()
+        return self.sugerir_etiquetas_desde_catalogo(descripcion_tecnica, catalogo)
+
     def asignar_etiqueta_manual(self, id_producto: int, id_etiqueta: int) -> dict:
+        """Vincula manualmente una etiqueta técnica a un producto e indexa el cambio."""
         exito = self.repo.vincular_etiqueta_producto(id_producto, id_etiqueta)
         if not exito:
             return {"indexado": False, "mensaje": "Producto o etiqueta no válidos"}
@@ -181,6 +224,7 @@ class CatalogoInventarioService:
         }
 
     def actualizar_etiquetas_producto(self, id_producto: int, ids_etiquetas: list[int]) -> dict:
+        """Actualiza el conjunto completo de etiquetas de un producto sin reiniciar el servicio."""
         exito = self.repo.reemplazar_etiquetas_producto(id_producto, ids_etiquetas)
         if not exito:
             return {"actualizado": False, "mensaje": "Producto no encontrado"}
@@ -191,9 +235,13 @@ class CatalogoInventarioService:
             "etiquetas_vigentes": self.repo.obtener_etiquetas_por_producto(id_producto),
         }
 
-    # US010: Disponibilidad de inventario en tiempo real (CA024-CA026)
+    # ------------------------------------------------------------------
+    # Disponibilidad de stock en tiempo real (US010)
+    # ------------------------------------------------------------------
+
     @staticmethod
     def evaluar_regla_stock(stock_actual: int) -> dict:
+        """Determina el estado visual y habilitación de compra a partir del stock físico."""
         if stock_actual > 0:
             return {
                 "stock_actual": stock_actual,
@@ -209,6 +257,7 @@ class CatalogoInventarioService:
         }
 
     def consultar_disponibilidad_tiempo_real(self, id_producto: int) -> dict | None:
+        """Consulta el stock vigente de un producto directamente contra SQL Server."""
         fila = self.repo.obtener_stock_producto(id_producto)
         if not fila:
             return None
@@ -220,8 +269,12 @@ class CatalogoInventarioService:
             **estado,
         }
 
-    # US011: Ficha técnica detallada e imágenes por Grupo (Marca + Categoría)
+    # ------------------------------------------------------------------
+    # Ficha técnica y galería de imágenes (US011)
+    # ------------------------------------------------------------------
+
     def obtener_ficha_tecnica_y_galeria(self, id_producto: int) -> dict | None:
+        """Construye la ficha técnica completa y galería de imágenes de un artículo."""
         prod = self.repo.obtener_detalle_producto(id_producto)
         if not prod:
             return None
@@ -230,7 +283,6 @@ class CatalogoInventarioService:
             prod.id_producto, prod.marca, prod.id_categoria
         )
         if not galeria:
-            # CA028: Cuando ni el grupo ni el producto tienen imagen
             galeria = [
                 {
                     "url_imagen": Settings.DEFAULT_IMAGE_URL,
@@ -271,9 +323,13 @@ class CatalogoInventarioService:
             "etiquetas": self.repo.obtener_etiquetas_por_producto(id_producto),
         }
 
-    # US012: Sincronización de precios con BD central (CA029-CA030)
+    # ------------------------------------------------------------------
+    # Sincronización e integridad de precios (US012)
+    # ------------------------------------------------------------------
+
     @staticmethod
     def calcular_precio_vigente(precio_unitario: float, precio_promocion: float | None) -> dict:
+        """Calcula el precio final de cobro en caja priorizando promociones válidas."""
         en_promo = precio_promocion is not None and precio_promocion < precio_unitario
         precio_final = float(precio_promocion) if en_promo else float(precio_unitario)
         return {
@@ -284,6 +340,7 @@ class CatalogoInventarioService:
         }
 
     def consultar_precio_sincronizado(self, id_producto: int) -> dict | None:
+        """Consulta el precio actualizado de un producto directamente en la base de datos central."""
         fila = self.repo.obtener_precios_producto(id_producto)
         if not fila:
             return None
@@ -296,6 +353,7 @@ class CatalogoInventarioService:
         }
 
     def verificar_integridad_precios_lista(self, items_lista: list[dict]) -> dict:
+        """Revalida los precios unitarios de una lista de compra contra la base de datos central."""
         items_verificados = []
         subtotal_sincronizado = 0.0
         hubo_ajustes = False

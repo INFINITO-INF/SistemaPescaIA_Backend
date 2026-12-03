@@ -1,12 +1,17 @@
+"""Repositorio de persistencia en SQL Server para carrito temporal, sesiones y tickets QR."""
+
 from config.database import DatabaseConnection
 
+
 class PedidosRepository:
-#   Acceso a SQL Server para Sesiones_Carrito, Detalle_Carrito_Temporal y Tickets_Pedido.
+    """Gestiona sesiones de compra temporal, ítems de carrito, tickets y trazabilidad IA."""
 
     def __init__(self, db: DatabaseConnection = None):
+        """Inicializa el repositorio con la conexión configurada."""
         self.db = db or DatabaseConnection()
 
     def crear_sesion_carrito(self) -> str:
+        """Crea una nueva sesión temporal activa y retorna su UUID."""
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -21,6 +26,7 @@ class PedidosRepository:
             return id_sesion
 
     def obtener_sesion(self, id_sesion: str) -> dict | None:
+        """Consulta el estado actual de una sesión y los segundos transcurridos sin interacción."""
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -33,20 +39,25 @@ class PedidosRepository:
                 """,
                 (id_sesion,),
             )
-            r = cursor.fetchone()
-            if not r:
+            row = cursor.fetchone()
+            if not row:
                 return None
             return {
-                "id_sesion": r.id_sesion,
-                "estado_sesion": r.estado_sesion,
-                "segundos_inactivo": int(r.segundos_inactivo or 0),
+                "id_sesion": row.id_sesion,
+                "estado_sesion": row.estado_sesion,
+                "segundos_inactivo": int(row.segundos_inactivo or 0),
             }
 
     def registrar_interaccion_sesion(self, id_sesion: str) -> bool:
+        """Actualiza la marca temporal de última interacción para mantener viva la sesión."""
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
-                "UPDATE Sesiones_Carrito SET ultima_interaccion = GETDATE() WHERE id_sesion = ? AND estado_sesion = 'ACTIVA'",
+                """
+                UPDATE Sesiones_Carrito
+                SET ultima_interaccion = GETDATE()
+                WHERE id_sesion = ? AND estado_sesion = 'ACTIVA'
+                """,
                 (id_sesion,),
             )
             ok = cursor.rowcount > 0
@@ -54,7 +65,7 @@ class PedidosRepository:
             return ok
 
     def purgar_y_expirar_sesion(self, id_sesion: str) -> bool:
-#       TA17-02 / CA038: Vacía la lista temporal y marca la sesión como EXPIRADA.
+        """Elimina los ítems de la lista temporal y marca la sesión como expirada."""
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("DELETE FROM Detalle_Carrito_Temporal WHERE id_sesion = ?", (id_sesion,))
@@ -67,6 +78,7 @@ class PedidosRepository:
             return ok
 
     def obtener_producto_para_carrito(self, id_producto: int) -> dict | None:
+        """Consulta precio vigente y stock físico de un artículo para validación del carrito."""
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -77,19 +89,22 @@ class PedidosRepository:
                 """,
                 (id_producto,),
             )
-            r = cursor.fetchone()
-            if not r:
+            row = cursor.fetchone()
+            if not row:
                 return None
             return {
-                "id_producto": r.id_producto,
-                "sku": r.sku,
-                "nombre": r.nombre,
-                "marca": r.marca,
-                "precio_vigente": float(r.precio_promocion if r.precio_promocion is not None else r.precio_unitario),
-                "stock_actual": r.stock_actual,
+                "id_producto": row.id_producto,
+                "sku": row.sku,
+                "nombre": row.nombre,
+                "marca": row.marca,
+                "precio_vigente": float(
+                    row.precio_promocion if row.precio_promocion is not None else row.precio_unitario
+                ),
+                "stock_actual": row.stock_actual,
             }
 
     def obtener_items_carrito(self, id_sesion: str) -> list[dict]:
+        """Retorna las líneas del carrito temporal sincronizadas con precios y stock reales de BD."""
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -124,10 +139,15 @@ class PedidosRepository:
     def insertar_o_incrementar_item(
         self, id_sesion: str, id_producto: int, cantidad_sumar: int, precio_vigente: float, origen: str
     ) -> dict:
+        """Inserta una nueva línea en el carrito o incrementa la cantidad del producto existente."""
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
-                "SELECT id_detalle_carrito, cantidad FROM Detalle_Carrito_Temporal WHERE id_sesion = ? AND id_producto = ?",
+                """
+                SELECT id_detalle_carrito, cantidad
+                FROM Detalle_Carrito_Temporal
+                WHERE id_sesion = ? AND id_producto = ?
+                """,
                 (id_sesion, id_producto),
             )
             existente = cursor.fetchone()
@@ -144,16 +164,21 @@ class PedidosRepository:
             else:
                 cursor.execute(
                     """
-                    INSERT INTO Detalle_Carrito_Temporal (id_sesion, id_producto, cantidad, precio_capturado, origen_seleccion)
+                    INSERT INTO Detalle_Carrito_Temporal
+                        (id_sesion, id_producto, cantidad, precio_capturado, origen_seleccion)
                     VALUES (?, ?, ?, ?, ?)
                     """,
                     (id_sesion, id_producto, cantidad_sumar, precio_vigente, origen),
                 )
-            cursor.execute("UPDATE Sesiones_Carrito SET ultima_interaccion = GETDATE() WHERE id_sesion = ?", (id_sesion,))
+            cursor.execute(
+                "UPDATE Sesiones_Carrito SET ultima_interaccion = GETDATE() WHERE id_sesion = ?",
+                (id_sesion,),
+            )
             conn.commit()
             return {"ok": True}
 
     def actualizar_cantidad_item(self, id_sesion: str, id_producto: int, nueva_cantidad: int) -> bool:
+        """Modifica la cantidad de unidades de un artículo en la sesión temporal."""
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -161,11 +186,15 @@ class PedidosRepository:
                 (nueva_cantidad, id_sesion, id_producto),
             )
             ok = cursor.rowcount > 0
-            cursor.execute("UPDATE Sesiones_Carrito SET ultima_interaccion = GETDATE() WHERE id_sesion = ?", (id_sesion,))
+            cursor.execute(
+                "UPDATE Sesiones_Carrito SET ultima_interaccion = GETDATE() WHERE id_sesion = ?",
+                (id_sesion,),
+            )
             conn.commit()
             return ok
 
     def eliminar_item(self, id_sesion: str, id_producto: int) -> bool:
+        """Elimina una línea específica del carrito temporal."""
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -173,14 +202,17 @@ class PedidosRepository:
                 (id_sesion, id_producto),
             )
             ok = cursor.rowcount > 0
-            cursor.execute("UPDATE Sesiones_Carrito SET ultima_interaccion = GETDATE() WHERE id_sesion = ?", (id_sesion,))
+            cursor.execute(
+                "UPDATE Sesiones_Carrito SET ultima_interaccion = GETDATE() WHERE id_sesion = ?",
+                (id_sesion,),
+            )
             conn.commit()
             return ok
 
     def registrar_ticket_y_trazabilidad_ia(
         self, codigo_ticket: str, id_sesion: str, monto_total: float, payload_qr: str, items: list[dict]
     ) -> int:
-#       TA16-02 y TA19-01 / CA035 y CA044: Guarda el ticket y marca ítems convertidos por IA.
+        """Persiste el ticket, su detalle normalizado, finaliza la sesión y registra conversión IA."""
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -193,10 +225,24 @@ class PedidosRepository:
             )
             id_ticket = cursor.fetchone()[0]
 
-            cursor.execute("UPDATE Sesiones_Carrito SET estado_sesion = 'FINALIZADA' WHERE id_sesion = ?", (id_sesion,))
-
-            # CA044: Trazabilidad automática para ítems provenientes de IA_VISION o IA_RECOMENDADOR
             for item in items:
+                cursor.execute(
+                    """
+                    INSERT INTO Detalle_Ticket_Pedido
+                        (id_ticket, id_producto, sku_snapshot, cantidad, precio_unitario, subtotal_linea, origen_seleccion)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        id_ticket,
+                        item["id_producto"],
+                        item["sku"],
+                        item["cantidad"],
+                        item["precio_unitario_vigente"],
+                        item["subtotal_linea"],
+                        item["origen_seleccion"],
+                    ),
+                )
+
                 if item["origen_seleccion"] in ("IA_VISION", "IA_RECOMENDADOR"):
                     tipo_evento = "IMAGEN_IA" if item["origen_seleccion"] == "IA_VISION" else "RECOMENDACION_IA"
                     cursor.execute(
@@ -208,5 +254,10 @@ class PedidosRepository:
                         """,
                         (tipo_evento, f"convertido:{item['sku']}", item["id_producto"], id_ticket),
                     )
+
+            cursor.execute(
+                "UPDATE Sesiones_Carrito SET estado_sesion = 'FINALIZADA' WHERE id_sesion = ?",
+                (id_sesion,),
+            )
             conn.commit()
             return id_ticket
