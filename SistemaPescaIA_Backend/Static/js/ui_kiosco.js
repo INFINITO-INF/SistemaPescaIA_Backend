@@ -8,9 +8,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     await cargarCategoriasPrincipales(1);
     await ejecutarBusquedaPorCategoria(1, "Cañas de Pesca", true);
     await cargarOpcionesFiltrosSprint2();
+    await inicializarSesionCarrito();
+    await iniciarMonitorInactividadKiosco();
 });
 
-// --- Control de Filtros Técnicos Colapsables en Fila ---
+// Control de Filtros Técnicos Colapsables en Fila 
 function togglePanelFiltrosTecnicos() {
     const panel = document.getElementById("panelFiltrosTecnicos");
     const flecha = document.getElementById("flechaFiltros");
@@ -24,9 +26,8 @@ function togglePanelFiltrosTecnicos() {
     }
 }
 
-// --- Solicitud de PIN al presionar el ícono ⚙️ ---
+// Solicitud de PIN al presionar el ícono
 function solicitarAccesoAdministrador() {
-    // Si ya tiene sesión activa en esta pestaña, entra directo a /admin
     if (sessionStorage.getItem("admin_pin_sesion")) {
         window.location.href = "/admin";
         return;
@@ -61,7 +62,7 @@ async function verificarPinYEntrarAdmin() {
     window.location.href = "/admin";
 }
 
-// --- Retorno al Inicio ---
+// Retorno al Inicio
 async function regresarPaginaInicial() {
     await fetch("/api/v1/busqueda/limpiar", { method: "POST" });
     await fetch("/api/v1/busqueda/categorias/volver", { method: "POST" });
@@ -91,7 +92,7 @@ async function verificarSaludBackend() {
     }
 }
 
-// --- Etiquetas, Autocompletado y Búsqueda ---
+// Etiquetas, Autocompletado y Búsqueda
 async function recargarCatalogoGlobalEtiquetas() {
     const resEtiq = await fetch("/api/v1/catalogo/etiquetas");
     const dataEtiq = await resEtiq.json();
@@ -179,7 +180,7 @@ async function limpiarBusquedaUI() {
     await regresarPaginaInicial();
 }
 
-// --- Categorías y Productos ---
+// Categorías y Productos
 function crearBotonCategoriaHTML(cat, seleccionada) {
     const icono = ICONOS_CATEGORIA[cat.id_categoria] || "🎣";
     return `
@@ -241,7 +242,7 @@ async function volverMenuCategoriasUI() {
     await ejecutarBusquedaPorCategoria(1, "Cañas de Pesca", true);
 }
 
-// --- Filtros Técnicos en Fila (US003) ---
+// Filtros Técnicos en Fila (US003)
 async function cargarOpcionesFiltrosSprint2() {
     const res = await fetch("/api/v1/busqueda/filtros/opciones");
     if (res.status !== 200) return;
@@ -300,7 +301,7 @@ function restablecerFiltrosTecnicosUI() {
     regresarPaginaInicial();
 }
 
-// --- Ordenamiento y Renderizado ---
+// Ordenamiento y Renderizado
 function aplicarOrdenYFiltroLocal() {
     const soloDisponibles = document.getElementById("chkSoloDisponibles").checked;
     const criterioOrden = document.getElementById("selectOrdenCatalogo").value;
@@ -368,7 +369,7 @@ function renderizarProductos(productos) {
                     <div class="card-actions">
                         <button class="btn btn-sand" onclick="abrirFichaTecnica(${p.id_producto})">📋 Ver Ficha</button>
                         <button class="btn btn-ocean" ${!disponible ? "disabled" : ""}
-                                onclick="alert('Artículo disponible en inventario.')">
+                                onclick="agregarProductoAlCarritoUI(${p.id_producto}, 'BUSQUEDA')">
                             ${disponible ? "➕ Seleccionar" : "🚫 Sin Stock"}
                         </button>
                     </div>
@@ -377,7 +378,7 @@ function renderizarProductos(productos) {
     }).join("");
 }
 
-// --- Modal Ficha Técnica + Explicación IA (US005) ---
+// Modal Ficha Técnica + Explicación IA (US005)
 async function abrirFichaTecnica(idProducto) {
     const res = await fetch(`/api/v1/catalogo/productos/${idProducto}/ficha`);
     const f = await res.json();
@@ -402,9 +403,24 @@ async function abrirFichaTecnica(idProducto) {
         <p style="margin-bottom:0.85rem; line-height:1.5;">${f.descripcion_tecnica}</p>
         <div style="margin-bottom:1rem;">
             <button class="btn btn-ocean" onclick="solicitarExplicacionIA(${f.id_producto})">
-                🤖 ¿Para qué sirve? (Explicación Técnica IA)
+                🤖 ¿Para qué sirve?
             </button>
+            <div class="action-buttons-row" style="margin-bottom:1rem;">
+                <button class="btn btn-ocean" onclick="solicitarExplicacionIA(${f.id_producto})"
+                        data-scrum="US005 / CA013-CA014 · Resumen técnico simplificado por IA">
+                    🤖 ¿Para qué sirve?
+                </button>
+                <button class="btn btn-outline-teal" onclick="cargarProductosSimilaresUI(${f.id_producto})"
+                        data-scrum="US006 / CA015-CA016 · Ver hasta 4 productos alternativos con stock">
+                    🔄 Ver Similares / Alternativos
+                </button>
+                <button class="btn btn-sand" ${f.inventario.stock_actual <= 0 ? "disabled" : ""}
+                        onclick="agregarProductoAlCarritoUI(${f.id_producto}, 'BUSQUEDA')">
+                    ➕ Agregar a Mi Lista
+                </button>
+            </div>
             <div id="contenedorExplicacionIA"></div>
+            <div id="contenedorSimilaresIA"></div>
         </div>
         <table class="specs-grid-table">
             <tr><th>Código SKU</th><td><code>${f.sku}</code></td></tr>
@@ -437,7 +453,7 @@ async function solicitarExplicacionIA(idProducto) {
         </div>`;
 }
 
-// --- Modal Visión Artificial (US004) ---
+// Modal Visión Artificial (US004)
 function abrirModalVisionIA() {
     document.getElementById("resultadoVisionIA").innerHTML = "";
     document.getElementById("inputArchivoVisionIA").value = "";
@@ -480,13 +496,17 @@ async function procesarImagenVisionIA() {
         <div style="margin-top:0.75rem; padding:0.85rem; border:1px solid #dbe3ec; border-radius:10px;">
             <strong>${principal.nombre}</strong> (<code>${principal.sku}</code>) ·
             <strong>${principal.estado_stock}</strong> (${principal.stock_actual} unid.)<br>
+            <button class="btn btn-outline-teal" style="margin-top:0.5rem;" ${principal.stock_actual <= 0 ? "disabled" : ""}
+                onclick="agregarProductoAlCarritoUI(${principal.id_producto}, 'IA_VISION')">
+                ➕ Agregar a Mi Lista
+            </button>
             <button class="btn btn-ocean" style="margin-top:0.5rem;" onclick="cerrarModalVisionIA(); abrirFichaTecnica(${principal.id_producto})">
                 📋 Ver Ficha
             </button>
         </div>`;
 }
 
-// --- Bloqueo por Mantenimiento (US017) ---
+// Bloqueo por Mantenimiento (US017)
 async function verificarBloqueoMantenimientoInicial() {
     const res = await fetch("/api/v1/admin/mantenimiento");
     const data = await res.json();
@@ -516,6 +536,348 @@ async function desbloquearDesdeOverlay() {
     document.getElementById("inputPinDesbloqueoOverlay").value = "";
     await verificarBloqueoMantenimientoInicial();
     await regresarPaginaInicial();
+}
+
+// SPRINTS 3 Y 4: SIMILARES (US006), ESCENARIOS (US007), COMPATIBILIDAD (US008), CARRITO Y QR (US013-US015) E INACTIVIDAD (US016)
+let idSesionCarrito = null;
+let itemsCarritoActual = [];
+
+// US006: Productos Similares / Alternativos con Stock (CA015-CA016)
+async function cargarProductosSimilaresUI(idProducto) {
+    const cont = document.getElementById("contenedorSimilaresIA");
+    const res = await fetch(`/api/v1/asesor/productos/${idProducto}/similares`);
+    if (res.status === 503) return verificarBloqueoMantenimientoInicial();
+    const data = await res.json();
+
+    if (!data.alternativos || data.alternativos.length === 0) {
+        cont.innerHTML = `<p style="color:#64748b; margin-top:0.6rem;">No hay otros productos disponibles en esta categoría.</p>`;
+        return;
+    }
+
+    const tarjetas = data.alternativos.map(a => `
+        <div class="alt-card">
+            <strong>${a.nombre}</strong>
+            <div style="color:#475569; margin:0.25rem 0;">
+                ${a.marca} · Stock: <strong>${a.stock_actual}</strong> · Similitud: <strong>${a.porcentaje_similitud}%</strong>
+            </div>
+            <div style="margin-bottom:0.45rem;">
+                <strong style="color:#0284c7;">S/ ${a.precio_vigente.toFixed(2)}</strong>
+                <small style="display:block; color:#0f766e;">${a.comparativa_vs_original.etiqueta_precio}</small>
+            </div>
+            <button class="btn btn-ocean" style="width:100%; padding:0.4rem; font-size:0.8rem;"
+                    onclick="agregarProductoAlCarritoUI(${a.id_producto}, 'IA_RECOMENDADOR')">
+                ➕ Agregar Alternativo
+            </button>
+        </div>`).join("");
+
+    cont.innerHTML = `
+        <div style="margin-top:0.85rem;">
+            <strong style="color:#0b2540;">🔄 Alternativos Disponibles en Stock (Comparativa):</strong>
+            <p style="font-size:0.84rem; color:#475569; margin-top:0.2rem;">${data.analisis_comparativo_ia}</p>
+            <div class="alt-compare-grid">${tarjetas}</div>
+        </div>`;
+}
+
+// US007: Recomendador por Tipo de Pez y Entorno (CA017-CA018)
+function abrirModalAsesorEscenario() {
+    document.getElementById("resultadoAsesorEscenario").innerHTML = "";
+    document.getElementById("modalAsesorEscenario").classList.remove("hidden");
+}
+
+function cerrarModalAsesorEscenario() {
+    document.getElementById("modalAsesorEscenario").classList.add("hidden");
+}
+
+async function consultarRecomendacionEscenarioUI() {
+    const especie = document.getElementById("selectEspecieIA").value;
+    const entorno = document.getElementById("selectEntornoIA").value;
+    const cont = document.getElementById("resultadoAsesorEscenario");
+
+    const res = await fetch("/api/v1/asesor/recomendar-escenario", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ especie, entorno })
+    });
+    if (res.status === 503) {
+        cerrarModalAsesorEscenario();
+        return verificarBloqueoMantenimientoInicial();
+    }
+    const data = await res.json();
+
+    const avisoParcial = !data.disponibilidad_completa
+        ? `<div class="stock-badge stock-rojo" style="margin-bottom:0.75rem;">
+               ⚠️ Disponibilidad parcial: se sugirió la alternativa más cercana en stock para ${data.componentes_cubiertos_con_alternativa.join(", ")}.
+           </div>`
+        : `<div class="stock-badge stock-verde" style="margin-bottom:0.75rem;">
+               ✅ Equipo completo ideal disponible en tienda.
+           </div>`;
+
+    const roles = [
+        ["caña", "🎣 Caña"],
+        ["carrete", "⚙️ Carrete"],
+        ["linea", "🧵 Línea"],
+        ["senuelo", "🐟 Señuelo"]
+    ];
+
+    const tarjetasEquipo = roles.map(([clave, titulo]) => {
+        const item = data.equipo_recomendado[clave];
+        if (!item) return `<div class="scenario-item-card"><strong>${titulo}</strong><small>Sin stock actual</small></div>`;
+        return `
+            <div class="scenario-item-card">
+                <div>
+                    <span class="brand-badge">${titulo}</span>
+                    <strong style="display:block; margin-top:0.35rem; font-size:0.9rem;">${item.nombre}</strong>
+                    <small style="color:#475569; display:block; margin-top:0.2rem;">${item.nota}</small>
+                </div>
+                <div>
+                    <strong style="color:#0284c7;">S/ ${item.precio_vigente.toFixed(2)}</strong> ·
+                    <small>Stock: ${item.stock_actual}</small>
+                    <button class="btn btn-ocean" style="width:100%; margin-top:0.45rem; padding:0.45rem; font-size:0.8rem;"
+                            onclick="agregarProductoAlCarritoUI(${item.id_producto}, 'IA_RECOMENDADOR')">
+                        ➕ Agregar a Mi Lista
+                    </button>
+                </div>
+            </div>`;
+    }).join("");
+
+    cont.innerHTML = `
+        ${avisoParcial}
+        <div class="coupon-rule-banner">
+            <strong>🤖 Recomendación IA (${data.perfil_tecnico_sugerido.potencia} · ${data.perfil_tecnico_sugerido.resistencia_rango_lb}):</strong>
+            <p style="margin-top:0.35rem; color:#0f172a;">${data.recomendacion_ia}</p>
+        </div>
+        <div class="scenario-grid">${tarjetasEquipo}</div>`;
+}
+
+// US013, US014, US015 y US008: Carrito Temporal, Compatibilidad y Ticket QR
+async function inicializarSesionCarrito() {
+    const guardada = sessionStorage.getItem("kiosco_id_sesion");
+    if (guardada) {
+        const res = await fetch(`/api/v1/pedidos/sesion/${guardada}`);
+        if (res.status === 200) {
+            idSesionCarrito = guardada;
+            actualizarVistaCarritoDesdeResumen(await res.json());
+            return;
+        }
+    }
+    const resNueva = await fetch("/api/v1/pedidos/sesion", { method: "POST" });
+    if (resNueva.status === 201) {
+        const data = await resNueva.json();
+        idSesionCarrito = data.id_sesion;
+        sessionStorage.setItem("kiosco_id_sesion", idSesionCarrito);
+        actualizarVistaCarritoDesdeResumen(data);
+    }
+}
+
+async function agregarProductoAlCarritoUI(idProducto, origenSeleccion = "BUSQUEDA") {
+    if (!idSesionCarrito) await inicializarSesionCarrito();
+    const res = await fetch(`/api/v1/pedidos/sesion/${idSesionCarrito}/items`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id_producto: idProducto, cantidad: 1, origen_seleccion: origenSeleccion })
+    });
+    if (res.status === 503) return verificarBloqueoMantenimientoInicial();
+    const data = await res.json();
+
+    if (!data.agregado) {
+        alert("⚠️ " + data.mensaje);
+        return;
+    }
+    actualizarVistaCarritoDesdeResumen(data);
+    document.getElementById("btnAbrirCarrito").style.transform = "scale(1.08)";
+    setTimeout(() => (document.getElementById("btnAbrirCarrito").style.transform = ""), 220);
+}
+
+async function abrirModalCarrito() {
+    if (!idSesionCarrito) await inicializarSesionCarrito();
+    const res = await fetch(`/api/v1/pedidos/sesion/${idSesionCarrito}`);
+    if (res.status === 200) actualizarVistaCarritoDesdeResumen(await res.json());
+
+    document.getElementById("alertaCarritoStock").classList.add("hidden");
+    document.getElementById("contenedorResultadoCompatibilidad").innerHTML = "";
+    document.getElementById("contenedorTicketQR").innerHTML = "";
+    document.getElementById("modalCarrito").classList.remove("hidden");
+}
+
+function cerrarModalCarrito() {
+    document.getElementById("modalCarrito").classList.add("hidden");
+}
+
+function actualizarVistaCarritoDesdeResumen(resumen) {
+    itemsCarritoActual = resumen.items || [];
+    document.getElementById("contadorCarritoHeader").textContent = resumen.total_unidades || 0;
+    document.getElementById("montoTotalCarrito").textContent = `S/ ${(resumen.subtotal_acumulado || 0).toFixed(2)}`;
+    document.getElementById("btnGenerarTicketQR").disabled = !resumen.boton_generar_qr_habilitado;
+
+    const cont = document.getElementById("contenedorItemsCarrito");
+    if (!cont) return;
+
+    if (resumen.lista_vacia) {
+        cont.innerHTML = `<p class="empty-table-msg">🛒 Tu lista de selección está vacía. Agrega productos desde el catálogo o el Asesor IA.</p>`;
+        return;
+    }
+
+    cont.innerHTML = itemsCarritoActual.map(item => `
+        <div class="cart-item-row">
+            <div>
+                <strong>${item.nombre}</strong>
+                <div style="font-size:0.8rem; color:#475569;">
+                    SKU: <code>${item.sku}</code> · Precio: S/ ${item.precio_unitario_vigente.toFixed(2)} · Stock máx: ${item.stock_actual_bd}
+                    ${item.origen_seleccion !== "BUSQUEDA" ? `<span class="tag-badge" style="margin-left:0.4rem;">🤖 ${item.origen_seleccion}</span>` : ""}
+                </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:0.85rem;">
+                <div class="qty-controls">
+                    <button class="qty-btn" onclick="cambiarCantidadCarritoUI(${item.id_producto}, ${item.cantidad - 1})">−</button>
+                    <strong>${item.cantidad}</strong>
+                    <button class="qty-btn" onclick="cambiarCantidadCarritoUI(${item.id_producto}, ${item.cantidad + 1})">+</button>
+                </div>
+                <strong style="min-width:80px; text-align:right; color:#0284c7;">S/ ${item.subtotal_linea.toFixed(2)}</strong>
+                <button class="btn btn-sand" style="padding:0.35rem 0.65rem;" onclick="eliminarItemCarritoUI(${item.id_producto})">🗑️</button>
+            </div>
+        </div>`).join("");
+}
+
+async function cambiarCantidadCarritoUI(idProducto, nuevaCantidad) {
+    const alerta = document.getElementById("alertaCarritoStock");
+    alerta.classList.add("hidden");
+
+    const res = await fetch(`/api/v1/pedidos/sesion/${idSesionCarrito}/items/${idProducto}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cantidad: nuevaCantidad })
+    });
+    const data = await res.json();
+    if (data.bloqueado_por_stock) {
+        alerta.textContent = `⚠️ ${data.mensaje} (Stock físico en tienda: ${data.stock_maximo} unidades).`;
+        alerta.classList.remove("hidden");
+    }
+    actualizarVistaCarritoDesdeResumen(data);
+}
+
+async function eliminarItemCarritoUI(idProducto) {
+    const res = await fetch(`/api/v1/pedidos/sesion/${idSesionCarrito}/items/${idProducto}`, { method: "DELETE" });
+    actualizarVistaCarritoDesdeResumen(await res.json());
+}
+
+async function verificarCompatibilidadCarritoUI() {
+    const cont = document.getElementById("contenedorResultadoCompatibilidad");
+    const ids = itemsCarritoActual.map(i => i.id_producto);
+    const res = await fetch("/api/v1/asesor/verificar-compatibilidad", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids_productos: ids })
+    });
+    const data = await res.json();
+
+    const clase = data.compatible ? "compat-banner-ok" : "compat-banner-error";
+    const conflictosHTML = (data.conflictos || []).length > 0
+        ? `<ul style="margin:0.45rem 0 0 1.2rem; font-size:0.86rem;">${data.conflictos.map(c => `<li>${c}</li>`).join("")}</ul>`
+        : "";
+
+    cont.innerHTML = `
+        <div class="${clase}">
+            <strong>${data.compatible ? "✅" : "⚠️"} ${data.estado_leyenda}</strong>
+            <p style="margin-top:0.35rem; font-size:0.88rem;">${data.diagnostico_ia}</p>
+            ${conflictosHTML}
+        </div>`;
+}
+
+async function generarTicketQRUI() {
+    const cont = document.getElementById("contenedorTicketQR");
+    const res = await fetch(`/api/v1/pedidos/sesion/${idSesionCarrito}/ticket-qr`, { method: "POST" });
+    const data = await res.json();
+
+    if (!data.generado) {
+        cont.innerHTML = `<p style="color:#b91c1c; margin-top:0.75rem;">⚠️ ${data.mensaje}</p>`;
+        return;
+    }
+
+    cont.innerHTML = `
+        <div class="qr-ticket-card">
+            <span class="stock-badge stock-verde">✅ TICKET GENERADO PARA CAJA</span>
+            <h3 style="margin-top:0.5rem; color:#0b2540;">Código: <code>${data.codigo_ticket}</code></h3>
+            <img src="${data.qr_imagen_base64}" alt="Código QR Pedido ${data.codigo_ticket}">
+            <p style="font-size:0.9rem;"><strong>Total a pagar en caja: S/ ${data.monto_total.toFixed(2)}</strong></p>
+            <small style="color:#475569;">Presenta este código QR o identificador en mostrador para el despacho inmediato.</small>
+        </div>`;
+
+    // Crear nueva sesión limpia para el siguiente pedido
+    sessionStorage.removeItem("kiosco_id_sesion");
+    idSesionCarrito = null;
+    await inicializarSesionCarrito();
+}
+
+// US016: Monitor de Inactividad del Kiosco (CA037, CA038, CA039)
+let segInactividadConfig = 60;
+let segAlertaConfig = 10;
+let segundosSinActividad = 0;
+let alertaInactividadActiva = false;
+
+async function iniciarMonitorInactividadKiosco() {
+    try {
+        const res = await fetch("/api/v1/admin/inactividad");
+        if (res.status === 200) {
+            const cfg = await res.json();
+            segInactividadConfig = cfg.tiempo_inactividad_seg || 60;
+            segAlertaConfig = cfg.tiempo_alerta_regresiva_seg || 10;
+        }
+    } catch { }
+
+    const reiniciarContadorLocal = () => {
+        if (!alertaInactividadActiva) segundosSinActividad = 0;
+    };
+    ["click", "keydown", "touchstart", "mousemove"].forEach(ev =>
+        document.addEventListener(ev, reiniciarContadorLocal, { passive: true })
+    );
+
+    setInterval(async () => {
+        // Solo cuenta inactividad si el usuario tiene algún ítem en carrito o texto buscado
+        const hayActividadPendiente = itemsCarritoActual.length > 0 || document.getElementById("inputBusqueda").value.trim() !== "";
+        if (!hayActividadPendiente) {
+            segundosSinActividad = 0;
+            return;
+        }
+
+        segundosSinActividad += 1;
+
+        if (segundosSinActividad >= segInactividadConfig && !alertaInactividadActiva) {
+            alertaInactividadActiva = true;
+            document.getElementById("contadorRegresivoInactividad").textContent = segAlertaConfig;
+            document.getElementById("modalInactividad").classList.remove("hidden");
+        } else if (alertaInactividadActiva) {
+            const restante = (segInactividadConfig + segAlertaConfig) - segundosSinActividad;
+            document.getElementById("contadorRegresivoInactividad").textContent = Math.max(0, restante);
+
+            if (restante <= 0) {
+                // CA038: Purga automática en Backend y retorno al inicio
+                alertaInactividadActiva = false;
+                document.getElementById("modalInactividad").classList.add("hidden");
+                if (idSesionCarrito) {
+                    await fetch(`/api/v1/pedidos/sesion/${idSesionCarrito}/inactividad`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ segundos_simulados: segInactividadConfig + segAlertaConfig })
+                    });
+                }
+                sessionStorage.removeItem("kiosco_id_sesion");
+                idSesionCarrito = null;
+                segundosSinActividad = 0;
+                cerrarModalCarrito();
+                await inicializarSesionCarrito();
+                await regresarPaginaInicial();
+            }
+        }
+    }, 1000);
+}
+
+async function continuarComprandoCancelarInactividad() {
+    alertaInactividadActiva = false;
+    segundosSinActividad = 0;
+    document.getElementById("modalInactividad").classList.add("hidden");
+    if (idSesionCarrito) {
+        await fetch(`/api/v1/pedidos/sesion/${idSesionCarrito}/ping`, { method: "POST" });
+    }
 }
 
 // SIG // Begin signature block

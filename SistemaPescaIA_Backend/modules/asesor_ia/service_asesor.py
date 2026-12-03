@@ -1,7 +1,10 @@
 import time
+from config.ai_client import GenericAIClient
+from config.prompts import AIPromptTemplates
 from modules.asesor_ia.repository import AsesorIARepository
 
 class AsesorIAService:
+#    Módulo 3 Completo: Explicación IA (US005), Similares (US006), Escenarios (US007) y Compatibilidad (US008).
 
     GUIAS_BASE_POR_CATEGORIA = {
         "Cañas de Pesca": "Elemento principal de lanzamiento y control de pelea con el pez; su potencia y acción definen el peso de señuelo y línea que soporta.",
@@ -13,13 +16,20 @@ class AsesorIAService:
         "Accesorios y Anzuelos": "Componente esencial del aparejo que asegura la sujeción de la carnada o el señuelo y maximiza la clavada segura.",
     }
 
-    def __init__(self, repo: AsesorIARepository = None):
+    FAMILIAS_EQUIPO = {
+        1: "caña",
+        2: "carrete",
+        4: "linea",
+        3: "senuelo",
+    }
+
+    def __init__(self, repo: AsesorIARepository = None, ai_client: GenericAIClient = None):
         self.repo = repo or AsesorIARepository()
+        self.ai_client = ai_client or GenericAIClient()
 
-    @classmethod
-    def construir_explicacion_simplificada(cls, datos: dict) -> dict:
+    # US005: Explicación técnica simplificada con Prompt Genérico + API IA (CA013-CA014)
+    def construir_explicacion_simplificada(self, datos: dict) -> dict:
         inicio = time.perf_counter()
-
         nombre = datos["nombre"]
         categoria = datos["categoria"]
         marca = datos.get("marca") or "Genérica"
@@ -33,51 +43,43 @@ class AsesorIAService:
         etiquetas = datos.get("etiquetas") or []
 
         tiene_datos_detallados = any([desc, potencia, accion, r_min, r_max])
-
         ventajas = []
+
         if not tiene_datos_detallados:
-            guia_cat = cls.GUIAS_BASE_POR_CATEGORIA.get(
-                categoria,
-                f"Artículo perteneciente a la familia {categoria}, diseñado para complementar tu equipo de pesca deportiva.",
+            guia_cat = self.GUIAS_BASE_POR_CATEGORIA.get(
+                categoria, f"Artículo de la familia {categoria} diseñado para pesca deportiva."
             )
-            resumen = f"{nombre} ({marca}) es un insumo de la categoría {categoria}. {guia_cat}"
+            fallback_resumen = f"{nombre} ({marca}) es un insumo de la categoría {categoria}. {guia_cat}"
             ventajas.append(f"Uso práctico y versátil dentro de la categoría {categoria}.")
             if peso:
-                ventajas.append(f"Peso ligero de referencia ({peso:g} g) para facilitar su manejo en el aparejo.")
+                ventajas.append(f"Peso ligero de referencia ({peso:g} g) para facilitar su manejo.")
             modalidad_recomendada = entorno or "Pesca recreativa general"
             nivel_detalle = "GUIA_GENERAL_CATEGORIA"
         else:
-            # CA013: Resumen técnico completo y simplificado para el cliente
-            partes = [f"El artículo {nombre} de la marca {marca} está clasificado dentro de {categoria}."]
+            partes = [f"El artículo {nombre} de la marca {marca} pertenece a {categoria}."]
             if desc:
                 partes.append(desc)
             if potencia or accion:
-                partes.append(
-                    f"Cuenta con potencia {potencia or 'estándar'} y acción {accion or 'equilibrada'}, "
-                    "lo que facilita una respuesta controlada al lanzar y clavar."
-                )
+                partes.append(f"Posee potencia {potencia or 'estándar'} y acción {accion or 'equilibrada'}.")
             if r_min is not None and r_max is not None:
-                partes.append(
-                    f"Trabaja de forma óptima con líneas de entre {r_min:g} y {r_max:g} libras de resistencia."
-                )
-            resumen = " ".join(partes)
+                partes.append(f"Rango óptimo de línea: {r_min:g} a {r_max:g} lb.")
+            fallback_resumen = " ".join(partes)
 
             if potencia:
-                ventajas.append(f"Potencia {potencia}: ideal para controlar capturas acordes a su rango técnico.")
+                ventajas.append(f"Potencia {potencia}: control adecuado en capturas dentro de su rango.")
             if accion:
-                ventajas.append(f"Acción {accion}: mejora la sensibilidad ante picadas y precisión en el lance.")
+                ventajas.append(f"Acción {accion}: sensibilidad precisa en picada y lance.")
             if peso:
-                ventajas.append(f"Peso de {peso:g} g que reduce la fatiga en jornadas prolongadas.")
-            if not ventajas:
-                ventajas.append("Especificaciones balanceadas para un rendimiento confiable en campo.")
-
+                ventajas.append(f"Peso de {peso:g} g que favorece sesiones prolongadas sin fatiga.")
             especies = [e["nombre"] for e in etiquetas if e["tipo"] == "Especie"]
             modalidades = [e["nombre"] for e in etiquetas if e["tipo"] == "Modalidad"]
             modalidad_recomendada = ", ".join(modalidades) if modalidades else (entorno or "Uso polivalente")
             if especies:
-                ventajas.append(f"Recomendado especialmente para la captura de: {', '.join(especies)}.")
+                ventajas.append(f"Recomendado para especies: {', '.join(especies)}.")
             nivel_detalle = "EXPLICACION_TECNICA_COMPLETA"
 
+        prompt = AIPromptTemplates.prompt_explicacion_producto(datos)
+        resp_ia = self.ai_client.generar_respuesta_texto(prompt, fallback_resumen)
         tiempo_ms = round((time.perf_counter() - inicio) * 1000, 3)
 
         return {
@@ -86,16 +88,277 @@ class AsesorIAService:
             "nombre": nombre,
             "categoria": categoria,
             "nivel_detalle": nivel_detalle,
-            "resumen_legible": resumen,
+            "resumen_legible": resp_ia["texto_generado"],
             "ventajas_clave": ventajas,
             "modalidad_recomendada": modalidad_recomendada,
             "entorno_sugerido": entorno or "Agua dulce y mar",
+            "modo_ia": resp_ia["modo_ia"],
+            "prompt_preparado": resp_ia["prompt_preparado"],
             "tiempo_generacion_ms": tiempo_ms,
         }
 
     def generar_explicacion_producto(self, id_producto: int) -> dict | None:
-        """TA09-01 a TA09-03: Consulta BD y genera la explicación simplificada."""
         datos = self.repo.obtener_datos_tecnicos_producto(id_producto)
         if not datos:
             return None
         return self.construir_explicacion_simplificada(datos)
+
+    # US006: Recomendación de hasta 4 productos similares con stock > 0 (CA015-CA016)
+    @staticmethod
+    def calcular_puntaje_similitud(base: dict, candidato: dict) -> float:
+#       TA11-01: Calcula similitud (0 a 100) comparando precio, potencia, resistencia y entorno.
+        puntaje = 40.0  # Base por compartir categoría/familia
+        if base.get("potencia") and base.get("potencia") == candidato.get("potencia"):
+            puntaje += 25.0
+        if base.get("entorno_recomendado") and base.get("entorno_recomendado") == candidato.get("entorno_recomendado"):
+            puntaje += 15.0
+
+        precio_base = float(base.get("precio_vigente") or 1.0)
+        precio_cand = float(candidato.get("precio_vigente") or 1.0)
+        diff_relativa = abs(precio_base - precio_cand) / max(precio_base, 1.0)
+        puntaje += max(0.0, 20.0 * (1.0 - diff_relativa))
+        return round(min(puntaje, 100.0), 1)
+
+    def recomendar_productos_similares(self, id_producto: int) -> dict | None:
+#       TA11-01 y TA11-02 / CA015 y CA016: Lista hasta 4 alternativos con stock > 0 y cuadro comparativo.
+        base = self.repo.obtener_datos_tecnicos_producto(id_producto)
+        if not base:
+            return None
+
+        candidatos = self.repo.obtener_candidatos_similares_con_stock(
+            id_producto, base["id_categoria"], base["id_categoria_padre"]
+        )
+
+        rankeados = []
+        for c in candidatos:
+            similitud = self.calcular_puntaje_similitud(base, c)
+            diff_precio = round(c["precio_vigente"] - base["precio_vigente"], 2)
+            diff_peso = (
+                round(c["peso_gr"] - base["peso_gr"], 2)
+                if c["peso_gr"] is not None and base["peso_gr"] is not None
+                else None
+            )
+            rankeados.append({
+                **c,
+                "porcentaje_similitud": similitud,
+                "comparativa_vs_original": {
+                    "diferencia_precio": diff_precio,
+                    "etiqueta_precio": (
+                        f"S/ {abs(diff_precio):.2f} más económico"
+                        if diff_precio < 0
+                        else (f"S/ {diff_precio:.2f} adicional" if diff_precio > 0 else "Mismo precio")
+                    ),
+                    "misma_marca": c["marca"] == base["marca"],
+                    "diferencia_peso_gr": diff_peso,
+                    "stock_disponible": c["stock_actual"],
+                },
+            })
+
+        rankeados.sort(key=lambda x: x["porcentaje_similitud"], reverse=True)
+        top_4 = rankeados[:4]
+
+        fallback_texto = (
+            f"Se encontraron {len(top_4)} alternativa(s) con stock disponible similares a {base['nombre']}."
+            if top_4
+            else f"No hay otros productos disponibles en la categoría {base['categoria']} en este momento."
+        )
+        prompt = AIPromptTemplates.prompt_comparativa_alternativos(base, top_4)
+        resp_ia = self.ai_client.generar_respuesta_texto(prompt, fallback_texto)
+
+        if top_4:
+            self.repo.registrar_interaccion_recomendacion_ia(
+                f"similares:{base['sku']}", top_4[0]["id_producto"], True
+            )
+
+        return {
+            "producto_original": {
+                "id_producto": base["id_producto"],
+                "sku": base["sku"],
+                "nombre": base["nombre"],
+                "marca": base["marca"],
+                "precio_vigente": base["precio_vigente"],
+                "stock_actual": base["stock_actual"],
+            },
+            "total_alternativos": len(top_4),
+            "alternativos": top_4,
+            "analisis_comparativo_ia": resp_ia["texto_generado"],
+            "modo_ia": resp_ia["modo_ia"],
+            "prompt_preparado": resp_ia["prompt_preparado"],
+        }
+
+    # US007: Recomendación de equipo por especie y entorno (CA017-CA018)
+    def recomendar_equipo_por_escenario(self, especie: str, entorno: str) -> dict:
+#       TA12-01 a TA12-03 / CA017 y CA018: Arma equipo (caña, carrete, línea, señuelo) con stock.
+        especie_limpia = (especie or "Pesca variada").strip()
+        entorno_limpio = (entorno or "Ambos").strip()
+
+        regla = self.repo.obtener_escenario_pesca(especie_limpia, entorno_limpio)
+        potencia_obj = regla["potencia_recomendada"] if regla else "Media"
+        r_min_obj = regla["resistencia_min_lb"] if regla else 10.0
+        r_max_obj = regla["resistencia_max_lb"] if regla else 22.0
+
+        inventario = self.repo.listar_todos_productos_para_recomendacion()
+        equipo = {}
+        componentes_con_alternativa = []
+
+        for id_fam, rol_nombre in self.FAMILIAS_EQUIPO.items():
+            items_fam = [p for p in inventario if p["id_familia"] == id_fam]
+
+            # 1. Buscar ideal: potencia o rango coincidente y stock > 0
+            ideales_con_stock = [
+                p for p in items_fam
+                if p["stock_actual"] > 0 and (
+                    p.get("potencia") == potencia_obj
+                    or (
+                        p.get("resistencia_min_lb") is not None
+                        and p.get("resistencia_max_lb") is not None
+                        and p["resistencia_min_lb"] <= r_max_obj
+                        and p["resistencia_max_lb"] >= r_min_obj
+                    )
+                )
+            ]
+
+            if ideales_con_stock:
+                elegido = ideales_con_stock[0]
+                equipo[rol_nombre] = {
+                    **elegido,
+                    "tipo_asignacion": "IDEAL_EN_STOCK",
+                    "nota": "Coincide con el perfil técnico ideal y tiene existencias.",
+                }
+            else:
+                # CA018: Falta componente ideal en stock -> seleccionar alternativa más cercana con stock > 0
+                disponibles_fam = [p for p in items_fam if p["stock_actual"] > 0]
+                if disponibles_fam:
+                    elegido = disponibles_fam[0]
+                    componentes_con_alternativa.append(rol_nombre)
+                    equipo[rol_nombre] = {
+                        **elegido,
+                        "tipo_asignacion": "ALTERNATIVA_POR_STOCK_PARCIAL",
+                        "nota": (
+                            f"El componente ideal ({potencia_obj}) no tiene stock; "
+                            f"se sugiere la alternativa disponible más cercana en tienda."
+                        ),
+                    }
+                else:
+                    componentes_con_alternativa.append(rol_nombre)
+                    equipo[rol_nombre] = None
+
+        disponibilidad_completa = len(componentes_con_alternativa) == 0
+        fallback_texto = (
+            regla["explicacion_base_ia"]
+            if regla
+            else f"Equipo balanceado de potencia {potencia_obj} ({r_min_obj:g}-{r_max_obj:g} lb) recomendado para {especie_limpia} en {entorno_limpio}."
+        )
+        if not disponibilidad_completa:
+            fallback_texto += (
+                f" Nota de inventario: para {', '.join(componentes_con_alternativa)} "
+                "se incluyó la alternativa más cercana disponible en tienda."
+            )
+
+        prompt = AIPromptTemplates.prompt_recomendacion_escenario(
+            especie_limpia, entorno_limpio, equipo, componentes_con_alternativa
+        )
+        resp_ia = self.ai_client.generar_respuesta_texto(prompt, fallback_texto)
+
+        # Registrar interacción para analítica de conversión (US019)
+        primer_prod = next((v["id_producto"] for v in equipo.values() if v), None)
+        self.repo.registrar_interaccion_recomendacion_ia(
+            f"escenario:{especie_limpia}|{entorno_limpio}", primer_prod, disponibilidad_completa
+        )
+
+        return {
+            "especie_objetivo": especie_limpia,
+            "entorno": entorno_limpio,
+            "perfil_tecnico_sugerido": {
+                "potencia": potencia_obj,
+                "resistencia_rango_lb": f"{r_min_obj:g} - {r_max_obj:g} lb",
+            },
+            "disponibilidad_completa": disponibilidad_completa,
+            "componentes_cubiertos_con_alternativa": componentes_con_alternativa,
+            "equipo_recomendado": equipo,
+            "recomendacion_ia": resp_ia["texto_generado"],
+            "modo_ia": resp_ia["modo_ia"],
+            "prompt_preparado": resp_ia["prompt_preparado"],
+        }
+
+    # US008: Verificador de compatibilidad técnica entre artículos (CA019-CA020)
+    @staticmethod
+    def evaluar_reglas_compatibilidad(articulos: list[dict]) -> dict:
+#       TA13-01 y TA13-02: Valida intersección de rangos de libras y coherencia de potencia.
+        if len(articulos) < 2:
+            return {
+                "compatible": False,
+                "indicador_color": "amarillo",
+                "estado_leyenda": "Seleccione al menos 2 artículos",
+                "conflictos": ["Se requieren mínimo 2 artículos para evaluar compatibilidad."],
+                "sugerencias_ajuste": ["Añade una caña, carrete o línea adicional para validar el balance."],
+            }
+
+        articulos_con_rango = [
+            a for a in articulos
+            if a.get("resistencia_min_lb") is not None and a.get("resistencia_max_lb") is not None
+        ]
+
+        conflictos = []
+        sugerencias = []
+
+        if len(articulos_con_rango) >= 2:
+            max_de_minimos = max(a["resistencia_min_lb"] for a in articulos_con_rango)
+            min_de_maximos = min(a["resistencia_max_lb"] for a in articulos_con_rango)
+
+            if max_de_minimos > min_de_maximos:
+                # Identificar los dos extremos causantes del conflicto
+                mas_ligero = min(articulos_con_rango, key=lambda a: a["resistencia_max_lb"])
+                mas_pesado = max(articulos_con_rango, key=lambda a: a["resistencia_min_lb"])
+                conflictos.append(
+                    f"Conflicto de resistencia: '{mas_pesado['nombre']}' trabaja desde {mas_pesado['resistencia_min_lb']:g} lb, "
+                    f"superando el límite máximo de '{mas_ligero['nombre']}' ({mas_ligero['resistencia_max_lb']:g} lb)."
+                )
+                sugerencias.append(
+                    f"Cambia la línea/equipo pesado por una resistencia dentro del rango "
+                    f"{mas_ligero['resistencia_min_lb']:g}-{mas_ligero['resistencia_max_lb']:g} lb, "
+                    f"o elige una caña de potencia {mas_pesado.get('potencia') or 'superior'}."
+                )
+
+        # Validar salto extremo de potencias (ej. Ultraligera con Pesada)
+        potencias = {a.get("potencia") for a in articulos if a.get("potencia")}
+        if "Ultraligera" in potencias and "Pesada" in potencias:
+            msg = "Desbalance de potencia: no se recomienda combinar componentes 'Ultraligera' con 'Pesada'."
+            if msg not in conflictos:
+                conflictos.append(msg)
+                sugerencias.append("Equilibra las potencias usando todos los componentes en rango Media o Ultraligera.")
+
+        es_compatible = len(conflictos) == 0
+        return {
+            "compatible": es_compatible,
+            "indicador_color": "verde" if es_compatible else "rojo",
+            "estado_leyenda": (
+                "Equipo Compatible y Balanceado"
+                if es_compatible
+                else "Alerta de Incompatibilidad Técnica"
+            ),
+            "conflictos": conflictos,
+            "sugerencias_ajuste": sugerencias,
+        }
+
+    def verificar_compatibilidad_equipo(self, ids_productos: list[int]) -> dict:
+        articulos = self.repo.obtener_multiples_productos_por_ids(ids_productos)
+        eval_reglas = self.evaluar_reglas_compatibilidad(articulos)
+
+        fallback_diag = (
+            "Todos los artículos seleccionados comparten un rango de resistencia y potencia balanceado."
+            if eval_reglas["compatible"]
+            else f"{' '.join(eval_reglas['conflictos'])} Recomendación: {' '.join(eval_reglas['sugerencias_ajuste'])}"
+        )
+        prompt = AIPromptTemplates.prompt_analisis_compatibilidad(
+            articulos, eval_reglas["compatible"], eval_reglas["conflictos"]
+        )
+        resp_ia = self.ai_client.generar_respuesta_texto(prompt, fallback_diag)
+
+        return {
+            **eval_reglas,
+            "articulos_evaluados": articulos,
+            "diagnostico_ia": resp_ia["texto_generado"],
+            "modo_ia": resp_ia["modo_ia"],
+            "prompt_preparado": resp_ia["prompt_preparado"],
+        }

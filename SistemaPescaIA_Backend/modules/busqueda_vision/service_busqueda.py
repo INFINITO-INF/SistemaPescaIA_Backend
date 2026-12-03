@@ -2,18 +2,18 @@ from config.settings import Settings
 from modules.busqueda_vision.repository import BusquedaRepository
 
 class BusquedaService:
-    """Lógica de negocio para Búsqueda por Texto, Etiquetas (US001) y Categorías (US002)."""
+#   Lógica de negocio para Búsqueda por Texto, Etiquetas (US001) y Categorías (US002).
 
     def __init__(self, repo: BusquedaRepository = None):
         self.repo = repo or BusquedaRepository()
 
     @staticmethod
     def validar_minimo_autocompletado(texto: str) -> bool:
-        """CA002: Verifica si el texto tiene al menos 3 caracteres."""
+#       CA002: Verifica si el texto tiene al menos 3 caracteres.
         return len((texto or "").strip()) >= Settings.MIN_AUTOCOMPLETE_CHARS
 
     def buscar_por_texto(self, termino: str) -> dict:
-        """CA001 y CA003: Busca por nombre, marca, código SKU o etiqueta técnica."""
+#       CA001 y CA003: Busca por nombre, marca, código SKU o etiqueta técnica.
         termino_limpio = (termino or "").replace("🏷️ Etiqueta:", "").strip()
         if not termino_limpio:
             return self.limpiar_campo_busqueda()
@@ -52,7 +52,7 @@ class BusquedaService:
         }
 
     def autocompletar(self, texto_parcial: str) -> dict:
-        """CA002: Sugerencias automáticas de productos y etiquetas tras digitar >= 3 caracteres."""
+#       CA002: Sugerencias automáticas de productos y etiquetas tras digitar >= 3 caracteres.
         texto_limpio = (texto_parcial or "").strip()
         if not self.validar_minimo_autocompletado(texto_limpio):
             return {"Autocompletado_activo": False, "sugerencias": []}
@@ -61,7 +61,7 @@ class BusquedaService:
         return {"Autocompletado_activo": True, "sugerencias": sugerencias}
 
     def limpiar_campo_busqueda(self) -> dict:
-        """CA004: Borra el texto ingresado y restablece la vista general del catálogo."""
+#       CA004: Borra el texto ingresado y restablece la vista general del catálogo.
         return {
             "termino_buscado": "",
             "resultados": [],
@@ -70,7 +70,7 @@ class BusquedaService:
         }
 
     def listar_categorias_principales(self) -> list[dict]:
-        """CA005 y CA007: Obtiene las categorías principales del menú."""
+#       CA005 y CA007: Obtiene las categorías principales del menú.
         filas = self.repo.obtener_categorias_principales()
         return [
             {"id_categoria": r.id_categoria, "nombre": r.nombre, "descripcion": r.descripcion}
@@ -78,7 +78,7 @@ class BusquedaService:
         ]
 
     def seleccionar_categoria(self, id_categoria: int) -> dict:
-        """CA005 y CA006: Filtra productos por categoría o subcategoría y lista subcategorías hijas."""
+#       CA005 y CA006: Filtra productos por categoría o subcategoría y lista subcategorías hijas.
         productos = self.repo.obtener_productos_por_categoria(id_categoria)
         subcategorias = self.repo.obtener_subcategorias(id_categoria)
 
@@ -110,7 +110,7 @@ class BusquedaService:
         }
 
     def volver_menu_principal_categorias(self) -> dict:
-        """CA007: Retorno al menú con todas las categorías principales."""
+#       CA007: Retorno al menú con todas las categorías principales.
         return {
             "vista": "MENU_PRINCIPAL_CATEGORIAS",
             "id_categoria_seleccionada": None,
@@ -122,7 +122,7 @@ class BusquedaService:
         return self.repo.obtener_opciones_filtros_tecnicos()
 
     def filtrar_por_atributos_tecnicos(self, filtros: dict) -> dict:
-        """TA07-01 y TA07-02 / CA008 y CA009: Aplica filtros combinados sobre resultados activos."""
+#       TA07-01 y TA07-02 / CA008 y CA009: Aplica filtros combinados sobre resultados activos.
         termino = (filtros.get("termino") or "").strip() or None
         id_categoria = int(filtros["id_categoria"]) if filtros.get("id_categoria") else None
         marca = (filtros.get("marca") or "").strip() or None

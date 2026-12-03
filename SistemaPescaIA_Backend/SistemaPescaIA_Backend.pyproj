@@ -69,6 +69,10 @@
     <Compile Include="modules\catalogo_inventario\__init__.py">
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="modules\pedidos_tickets\repository.py" />
+    <Compile Include="modules\pedidos_tickets\routes.py" />
+    <Compile Include="modules\pedidos_tickets\service_carrito.py" />
+    <Compile Include="modules\pedidos_tickets\__init__.py" />
     <Compile Include="modules\__init__.py">
       <SubType>Code</SubType>
     </Compile>
@@ -79,10 +83,12 @@
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="tests\test_acceptance_sprint2.py" />
+    <Compile Include="tests\test_acceptance_sprint3_4.py" />
     <Compile Include="tests\test_cases_sprint1.py">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="tests\test_cases_sprint2.py" />
+    <Compile Include="tests\test_cases_sprint3_4.py" />
     <Compile Include="tests\__init__.py">
       <SubType>Code</SubType>
     </Compile>
@@ -110,6 +116,7 @@
     <Folder Include="modules\busqueda_vision\" />
     <Folder Include="modules\asesor_ia\" />
     <Folder Include="modules\administracion\" />
+    <Folder Include="modules\pedidos_tickets\" />
     <Folder Include="Static\" />
     <Folder Include="Static\css\" />
     <Folder Include="Static\img\grupos\" />

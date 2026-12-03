@@ -2,7 +2,7 @@ from config.settings import Settings
 from modules.catalogo_inventario.repository import CatalogoRepository
 
 class CatalogoInventarioService:
-    """Lógica de negocio de Catálogo, Etiquetas, Imágenes Grupales y Cupones Modulares."""
+#   Lógica de negocio de Catálogo, Etiquetas, Imágenes Grupales y Cupones Modulares.
 
     REGLAS_ETIQUETADO_IA = {
         "trucha": {"id_etiqueta": 1, "nombre_etiqueta": "Trucha", "tipo_etiqueta": "Especie"},
@@ -20,14 +20,11 @@ class CatalogoInventarioService:
         self.repo = repo or CatalogoRepository()
 
     def listar_resumen_productos(self) -> list[dict]:
-        """Retorna la tabla completa de productos reales en inventario con su estado de precios."""
+#       Retorna la tabla completa de productos reales en inventario con su estado de precios.
         return self.repo.obtener_todos_los_productos_auditoria()
 
     def obtener_arbol_marca_categoria_productos(self) -> dict:
-        """
-        Organiza los productos jerárquicamente por:
-        Marca (ej. Shimano) -> Tipo/Categoría (ej. Cañas de Pesca) -> Lista de SKUs individuales.
-        """
+#       Organiza los productos jerárquicamente por: Marca -> Tipo/Categoría -> Lista de SKUs individuales.
         productos = self.repo.obtener_todos_los_productos_auditoria()
         arbol = {}
         for p in productos:
@@ -36,9 +33,7 @@ class CatalogoInventarioService:
             arbol.setdefault(marca, {}).setdefault(categoria, []).append(p)
         return arbol
 
-    # =========================================================================
     # GESTIÓN MODULAR DE CUPONES Y REGLAS DE ELEGIBILIDAD
-    # =========================================================================
     def listar_cupones_disponibles(self) -> list[dict]:
         return self.repo.listar_cupones()
 
@@ -59,14 +54,10 @@ class CatalogoInventarioService:
 
     @staticmethod
     def evaluar_elegibilidad_cupon(precio_unitario: float, tipo_descuento: str, valor_descuento: float) -> dict:
-        """
-        Regla de negocio modular (100% Unit-Testable):
-        - Si es PROMO_2X1: Permite que el producto llegue a S/ 0.00 (ej. producto de S/ 100 pasa a S/ 0.00).
-        - Si es MONTO_FIJO: El descuento NO puede ser mayor ni igual al precio regular del producto
-          (ej. un cupón de S/ 100 solo aplica a productos > S/ 100, es decir de S/ 101 o más;
-           productos de S/ 100 o menos quedan bloqueados en gris).
-        - Si es PORCENTAJE: Permite hasta 99% en descuento normal, o 100% solo si es modalidad 2x1.
-        """
+#        Regla de negocio modular:
+#        - Si es PROMO_2X1: Permite que el producto llegue a S/ 0.00.
+#        - Si es MONTO_FIJO: El descuento NO puede ser mayor ni igual al precio regular del producto.
+#        - Si es PORCENTAJE: Permite hasta 99% en descuento normal, o 100% solo si es modalidad 2x1.
         precio = float(precio_unitario)
         valor = float(valor_descuento)
 
@@ -110,7 +101,7 @@ class CatalogoInventarioService:
         return {"elegible": False, "nuevo_precio_promocion": None, "motivo": "Tipo de cupón desconocido"}
 
     def aplicar_cupon_a_producto(self, id_producto: int, id_cupon: int | None) -> dict:
-        """Aplica o remueve un cupón sobre un SKU individual validando las reglas de negocio."""
+#       Aplica o remueve un cupón sobre un SKU individual validando las reglas de negocio.
         prod = self.repo.obtener_precios_producto(id_producto)
         if not prod:
             return {"aplicado": False, "mensaje": "Producto no encontrado"}
@@ -154,9 +145,7 @@ class CatalogoInventarioService:
             "mensaje": f"Cupón {cupon.codigo_cupon} aplicado a {prod.sku}. Nuevo precio: S/ {nuevo_precio:.2f}",
         }
 
-    # =========================================================================
     # US009: Clasificar y etiquetar productos (CA021-CA023)
-    # =========================================================================
     def listar_todas_las_etiquetas(self) -> list[dict]:
         return self.repo.obtener_catalogo_etiquetas()
 
@@ -202,9 +191,7 @@ class CatalogoInventarioService:
             "etiquetas_vigentes": self.repo.obtener_etiquetas_por_producto(id_producto),
         }
 
-    # =========================================================================
     # US010: Disponibilidad de inventario en tiempo real (CA024-CA026)
-    # =========================================================================
     @staticmethod
     def evaluar_regla_stock(stock_actual: int) -> dict:
         if stock_actual > 0:
@@ -233,9 +220,7 @@ class CatalogoInventarioService:
             **estado,
         }
 
-    # =========================================================================
     # US011: Ficha técnica detallada e imágenes por Grupo (Marca + Categoría)
-    # =========================================================================
     def obtener_ficha_tecnica_y_galeria(self, id_producto: int) -> dict | None:
         prod = self.repo.obtener_detalle_producto(id_producto)
         if not prod:
@@ -245,7 +230,7 @@ class CatalogoInventarioService:
             prod.id_producto, prod.marca, prod.id_categoria
         )
         if not galeria:
-            # CA028: Cuando ni el grupo ni el producto tienen imagen (ej. Producto 10 Mustad)
+            # CA028: Cuando ni el grupo ni el producto tienen imagen
             galeria = [
                 {
                     "url_imagen": Settings.DEFAULT_IMAGE_URL,
@@ -286,9 +271,7 @@ class CatalogoInventarioService:
             "etiquetas": self.repo.obtener_etiquetas_por_producto(id_producto),
         }
 
-    # =========================================================================
     # US012: Sincronización de precios con BD central (CA029-CA030)
-    # =========================================================================
     @staticmethod
     def calcular_precio_vigente(precio_unitario: float, precio_promocion: float | None) -> dict:
         en_promo = precio_promocion is not None and precio_promocion < precio_unitario

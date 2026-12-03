@@ -1,13 +1,13 @@
 from config.database import DatabaseConnection
 
 class CatalogoRepository:
-    """Capa de acceso a datos en SQL Server para catálogo, etiquetas, imágenes por grupo y cupones."""
+#   Capa de acceso a datos en SQL Server para catálogo, etiquetas, imágenes por grupo y cupones.
 
     def __init__(self, db: DatabaseConnection = None):
         self.db = db or DatabaseConnection()
 
     def obtener_todos_los_productos_auditoria(self) -> list[dict]:
-        """Retorna todos los productos con su stock, precios, cupón activo, marca y categoría."""
+#       Retorna todos los productos con su stock, precios, cupón activo, marca y categoría.
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -44,7 +44,7 @@ class CatalogoRepository:
                 for r in cursor.fetchall()
             ]
 
-    # --- Gestión de Cupones Modulares ---
+    # Gestión de Cupones Modulares 
     def listar_cupones(self) -> list[dict]:
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
@@ -130,7 +130,7 @@ class CatalogoRepository:
             conn.commit()
             return actualizado
 
-    # --- Gestión de Etiquetas Técnicas ---
+    # Gestión de Etiquetas Técnicas
     def obtener_catalogo_etiquetas(self) -> list[dict]:
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
@@ -289,7 +289,7 @@ class CatalogoRepository:
             return cursor.fetchone()
 
     def obtener_imagenes_por_grupo_y_producto(self, id_producto: int, marca: str, id_categoria: int) -> list[dict]:
-        """Obtiene primero la imagen grupal (Marca + Categoría) y luego cualquier foto extra del SKU."""
+#       Obtiene primero la imagen grupal (Marca + Categoría) y luego cualquier foto extra del SKU.
         galeria = []
         with self.db.get_connection() as conn:
             cursor = conn.cursor()

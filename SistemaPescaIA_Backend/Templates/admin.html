@@ -7,9 +7,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
 </head>
 <body>
-    <!-- =================================================================== -->
     <!-- PANTALLA DE BLOQUEO OBLIGATORIO CON PIN ANTES DE MOSTRAR CONTROLES  -->
-    <!-- =================================================================== -->
     <div id="lockScreenAdmin" class="modal-backdrop" style="z-index:600; background:#07192b;">
         <div class="modal-dialog" style="max-width:460px; text-align:center;">
             <div class="modal-top" style="justify-content:center;">
@@ -37,9 +35,7 @@
         </div>
     </div>
 
-    <!-- =================================================================== -->
     <!-- HEADER DEL ADMINISTRADOR                                            -->
-    <!-- =================================================================== -->
     <header class="main-header">
         <div class="header-container">
             <div class="header-left-group">
@@ -65,9 +61,7 @@
         </div>
     </header>
 
-    <!-- =================================================================== -->
     <!-- CONTENIDO ADMINISTRATIVO (OCULTO HASTA VALIDAR PIN)                 -->
-    <!-- =================================================================== -->
     <main id="contenidoAdminProtegido" class="main-container hidden">
         <div class="admin-banner">
             <div>
@@ -95,6 +89,21 @@
                 <button class="btn btn-ocean" onclick="cambiarModoMantenimientoUI(true)">⛔ Activar Mantenimiento</button>
                 <button class="btn btn-outline-teal" onclick="cambiarModoMantenimientoUI(false)">✅ Reactivar Servicio</button>
                 <span id="feedbackMantenimiento" class="inline-feedback"></span>
+            </div>
+        </div>
+
+        <!-- 1B. Configuración del Temporizador de Inactividad (US016) -->
+        <div class="surface-card">
+            <h3 class="section-title" data-scrum="US016 / CA037-CA039 · Configurar temporizador de reinicio automático por inactividad">
+                ⏱️ Temporizador de Reinicio Automático por Inactividad
+            </h3>
+            <div class="form-grid-inline" style="margin-top:0.75rem; align-items:center; flex-wrap:wrap;">
+                <label>Inactividad (seg):</label>
+                <input type="number" id="inputSegInactividad" value="60" min="10" style="max-width:120px;">
+                <label>Aviso regresivo (seg):</label>
+                <input type="number" id="inputSegAlerta" value="10" min="5" style="max-width:120px;">
+                <button class="btn btn-ocean" onclick="guardarConfigInactividadUI()">💾 Guardar Temporizador</button>
+                <span id="feedbackInactividad" class="inline-feedback"></span>
             </div>
         </div>
 
@@ -225,6 +234,50 @@
                 <button class="btn btn-outline-teal" onclick="cargarDatosAuditoriaYCupones()">🔄 Refrescar Tabla</button>
             </div>
             <div id="contenedorTablaAuditoriaPrecios" class="audit-table-wrapper"></div>
+        </div>
+
+        <!-- 4. Tablero de Analítica: Reportes de Búsquedas (US018) y Conversión IA (US019) -->
+        <div class="surface-card">
+            <div class="card-header-bar">
+                <div>
+                    <h3 class="section-title" data-scrum="US018 & US019 / CA042-CA045 · Reportes de demanda y tasa de conversión de la IA">
+                        📈 Tablero de Analítica: Demanda de Productos y Conversión de la IA
+                    </h3>
+                    <p class="section-subtitle">Analiza los términos e imágenes más consultados, la demanda insatisfecha sin stock y el retorno de la IA.</p>
+                </div>
+                <button class="btn btn-outline-teal" onclick="cargarReportesAnaliticaAdmin()">🔄 Actualizar Métricas</button>
+            </div>
+
+            <!-- KPIs Conversión IA (US019) -->
+            <div class="kpi-grid" data-scrum="US019 / CA044-CA045 · Efectividad y conversión de recomendaciones y visión IA">
+                <div class="kpi-card">
+                    <small>Consultas Totales a la IA</small>
+                    <strong id="kpiTotalConsultasIA">0</strong>
+                </div>
+                <div class="kpi-card">
+                    <small>Productos IA Convertidos en Ticket</small>
+                    <strong id="kpiConvertidosIA">0</strong>
+                </div>
+                <div class="kpi-card">
+                    <small>Tasa de Conversión de IA</small>
+                    <strong id="kpiTasaConversionIA">0%</strong>
+                </div>
+            </div>
+
+            <!-- Filtros y Tabla de Reportes de Búsquedas (US018) -->
+            <div class="form-grid-inline" style="margin-bottom:0.85rem; align-items:center; flex-wrap:wrap;">
+                <label>Desde:</label>
+                <input type="date" id="filtroFechaIniReporte" style="max-width:170px;">
+                <label>Hasta:</label>
+                <input type="date" id="filtroFechaFinReporte" style="max-width:170px;">
+                <label class="stock-toggle" data-scrum="US018 / CA043 · Filtrar únicamente búsquedas sin stock o sin coincidencias">
+                    <input type="checkbox" id="chkSoloDemandaInsatisfecha" onchange="cargarReportesAnaliticaAdmin()">
+                    <span>Solo Demanda Insatisfecha (Sin stock / Sin coincidencias)</span>
+                </label>
+                <button class="btn btn-ocean" onclick="cargarReportesAnaliticaAdmin()">🔍 Filtrar Reporte</button>
+            </div>
+
+            <div id="contenedorTablaReportesBusquedas" class="audit-table-wrapper"></div>
         </div>
     </main>
 
