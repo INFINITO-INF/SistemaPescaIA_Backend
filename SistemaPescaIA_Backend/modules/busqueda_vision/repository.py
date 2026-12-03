@@ -250,7 +250,10 @@ class BusquedaRepository:
                 SELECT clase_ia_vision, patron_referencia, sku_prioritario, confianza_referencia, descripcion
                 FROM Clases_Vision_IA
                 WHERE activo = 1
-                ORDER BY LEN(patron_referencia) DESC, confianza_referencia DESC
+                ORDER BY
+                    CASE WHEN sku_prioritario IS NOT NULL THEN 0 ELSE 1 END,
+                    LEN(patron_referencia) DESC,
+                    confianza_referencia DESC
                 """
             )
             return [

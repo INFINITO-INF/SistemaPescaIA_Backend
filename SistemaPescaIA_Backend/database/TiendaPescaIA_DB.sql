@@ -396,7 +396,7 @@ INSERT INTO Productos (
 -- ID 14: Carrete Abu Garcia Media
 ('CAR-ABU-014', N'Carrete Abu Garcia Max X 4000', N'Abu Garcia', 2, 155.00, NULL, NULL, 11,
  N'Carrete frontal liviano de grafito con sistema Everlast para jornadas prolongadas en río y playa.',
- 8.00, 18.00, 275.00, 'Media', 'Moderada', 'Ambos', 'carrete_spinning_4000'),
+ 10.00, 18.00, 275.00, 'Media', 'Moderada', 'Ambos', 'carrete_spinning_4000'),
 
 -- ID 15: Carrete Shimano Nexave Media (5to alternativo disponible para ID 3 -> prueba real del limite TOP 4)
 ('CAR-SHI-015', N'Carrete Shimano Nexave 4000 FE', N'Shimano', 2, 189.00, NULL, NULL, 4,

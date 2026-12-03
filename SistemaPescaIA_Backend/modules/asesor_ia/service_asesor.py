@@ -227,7 +227,8 @@ class AsesorIAService:
                 if p["stock_actual"] > 0 and (
                     p.get("potencia") == potencia_obj
                     or (
-                        p.get("resistencia_min_lb") is not None
+                        p.get("potencia") is None
+                        and p.get("resistencia_min_lb") is not None
                         and p.get("resistencia_max_lb") is not None
                         and p["resistencia_min_lb"] <= r_max_obj
                         and p["resistencia_max_lb"] >= r_min_obj
