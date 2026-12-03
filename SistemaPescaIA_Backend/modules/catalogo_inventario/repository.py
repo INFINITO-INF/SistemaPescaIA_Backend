@@ -318,28 +318,10 @@ class CatalogoRepository:
     def obtener_imagenes_por_grupo_y_producto(
         self, id_producto: int, marca: str, id_categoria: int
     ) -> list[dict]:
-        """Recupera la imagen grupal por marca/categoría y las fotografías adicionales del SKU."""
+        """Recupera imágenes individuales (priorizando la principal del SKU) y la imagen grupal."""
         galeria = []
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute(
-                """
-                SELECT url_imagen, resolucion
-                FROM Imagenes_Grupo_Catalogo
-                WHERE marca = ? AND id_categoria = ?
-                """,
-                (marca, id_categoria),
-            )
-            img_grupo = cursor.fetchone()
-            if img_grupo:
-                galeria.append({
-                    "url_imagen": img_grupo.url_imagen,
-                    "es_principal": True,
-                    "resolucion": img_grupo.resolucion,
-                    "origen": f"Grupo {marca}",
-                    "es_default": False,
-                })
-
             cursor.execute(
                 """
                 SELECT url_imagen, es_principal, resolucion
@@ -349,11 +331,41 @@ class CatalogoRepository:
                 """,
                 (id_producto,),
             )
-            for row in cursor.fetchall():
+            imagenes_sku = cursor.fetchall()
+
+            for row in imagenes_sku:
+                if row.es_principal:
+                    galeria.append({
+                        "url_imagen": row.url_imagen,
+                        "es_principal": True,
+                        "resolucion": row.resolucion,
+                        "origen": "SKU Individual",
+                        "es_default": False,
+                    })
+
+            cursor.execute(
+                """
+                SELECT url_imagen, resolucion
+                FROM Imagenes_Grupo_Catalogo
+                WHERE marca = ? AND id_categoria = ?
+                """,
+                (marca, id_categoria),
+            )
+            img_grupo = cursor.fetchone()
+            if img_grupo and not any(g["url_imagen"] == img_grupo.url_imagen for g in galeria):
+                galeria.append({
+                    "url_imagen": img_grupo.url_imagen,
+                    "es_principal": len(galeria) == 0,
+                    "resolucion": img_grupo.resolucion,
+                    "origen": f"Grupo {marca}",
+                    "es_default": False,
+                })
+
+            for row in imagenes_sku:
                 if not any(g["url_imagen"] == row.url_imagen for g in galeria):
                     galeria.append({
                         "url_imagen": row.url_imagen,
-                        "es_principal": bool(row.es_principal) if not galeria else False,
+                        "es_principal": len(galeria) == 0,
                         "resolucion": row.resolucion,
                         "origen": "SKU Individual",
                         "es_default": False,

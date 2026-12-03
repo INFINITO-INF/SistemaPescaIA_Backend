@@ -12,7 +12,12 @@ from modules.administracion.service_admin import AdministracionService
 
 def create_app() -> Flask:
     """Construye y configura la instancia principal de la aplicación Flask."""
-    app = Flask(__name__, template_folder="Templates", static_folder="Static")
+    app = Flask(
+        __name__,
+        template_folder="Templates",
+        static_folder="Static",
+        static_url_path="/static",
+    )
     app.config["JSON_AS_ASCII"] = False
 
     admin_service = AdministracionService()

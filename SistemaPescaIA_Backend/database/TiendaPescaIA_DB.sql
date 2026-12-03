@@ -435,23 +435,23 @@ INSERT INTO Productos (
 
 -- 4. Imagenes por Grupo (Marca + Categoria) - Se omite Mustad + Accesorios (ID 10) para CA028
 INSERT INTO Imagenes_Grupo_Catalogo (marca, id_categoria, url_imagen, resolucion) VALUES
-(N'Shimano',    1, '/static/img/grupos/shimano_canas.jpg', '1920x1080'),
-(N'Okuma',      1, '/static/img/grupos/okuma_canas.jpg', '1920x1080'),
-(N'Penn',       1, '/static/img/grupos/shimano_canas.jpg', '1920x1080'),
-(N'Shimano',    2, '/static/img/grupos/shimano_carretes.jpg', '1920x1080'),
-(N'Daiwa',      2, '/static/img/grupos/shimano_carretes.jpg', '1920x1080'),
-(N'Okuma',      2, '/static/img/grupos/shimano_carretes.jpg', '1920x1080'),
-(N'Penn',       2, '/static/img/grupos/shimano_carretes.jpg', '1920x1080'),
-(N'Abu Garcia', 2, '/static/img/grupos/shimano_carretes.jpg', '1920x1080'),
-(N'PowerPro',   4, '/static/img/default_no_image.jpg', '1920x1080'),
-(N'Sufix',      4, '/static/img/default_no_image.jpg', '1920x1080'),
-(N'Shimano',    4, '/static/img/default_no_image.jpg', '1920x1080'),
-(N'Rapala',     6, '/static/img/default_no_image.jpg', '1920x1080'),
-(N'Mepps',      6, '/static/img/default_no_image.jpg', '1920x1080'),
-(N'Yo-Zuri',    7, '/static/img/default_no_image.jpg', '1920x1080'),
-(N'Shimano',    7, '/static/img/default_no_image.jpg', '1920x1080'),
-(N'Daiwa',      7, '/static/img/default_no_image.jpg', '1920x1080'),
-(N'Rapala',     5, '/static/img/default_no_image.jpg', '1920x1080');
+(N'Shimano',    1, '/static/img/grupos/shimano_canas.jpg',         '1920x1080'),
+(N'Okuma',      1, '/static/img/grupos/okuma_canas.jpg',           '1920x1080'),
+(N'Penn',       1, '/static/img/grupos/penn_canas.jpg',            '1920x1080'),
+(N'Shimano',    2, '/static/img/grupos/shimano_carretes.jpg',      '1920x1080'),
+(N'Daiwa',      2, '/static/img/grupos/daiwa_carretes.jpg',        '1920x1080'),
+(N'Okuma',      2, '/static/img/grupos/okuma_carretes.jpg',        '1920x1080'),
+(N'Penn',       2, '/static/img/grupos/penn_carretes.jpg',         '1920x1080'),
+(N'Abu Garcia', 2, '/static/img/grupos/abugarcia_carretes.jpg',    '1920x1080'),
+(N'PowerPro',   4, '/static/img/grupos/powerpro_lineas.jpg',       '1920x1080'),
+(N'Sufix',      4, '/static/img/grupos/sufix_lineas.jpg',          '1920x1080'),
+(N'Shimano',    4, '/static/img/grupos/shimano_lineas.jpg',        '1920x1080'),
+(N'Rapala',     6, '/static/img/grupos/rapala_senuelos_dulce.jpg', '1920x1080'),
+(N'Mepps',      6, '/static/img/grupos/mepps_senuelos_dulce.jpg',  '1920x1080'),
+(N'Yo-Zuri',    7, '/static/img/grupos/yozuri_senuelos_mar.jpg',   '1920x1080'),
+(N'Shimano',    7, '/static/img/grupos/shimano_senuelos_mar.jpg',  '1920x1080'),
+(N'Daiwa',      7, '/static/img/grupos/daiwa_senuelos_mar.jpg',    '1920x1080'),
+(N'Rapala',     5, '/static/img/grupos/rapala_accesorios.jpg',     '1920x1080');
 
 -- Imagen secundaria para Producto 1 (galeria de 2 fotos en CA027)
 INSERT INTO Imagenes_Producto (id_producto, url_imagen, es_principal, resolucion) VALUES

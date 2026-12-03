@@ -22,12 +22,18 @@ class BusquedaRepository:
                     p.id_producto, p.sku, p.nombre, p.marca, p.id_categoria,
                     c.nombre AS categoria_nombre,
                     p.precio_unitario, p.precio_promocion, p.stock_actual,
-                    COALESCE(ig.url_imagen, ?) AS url_imagen_grupo
+                    COALESCE(ip.url_imagen, ig.url_imagen, ?) AS url_imagen_grupo
                 FROM Productos p
                 INNER JOIN Categorias c ON p.id_categoria = c.id_categoria
                 LEFT JOIN Producto_Etiquetas pe ON p.id_producto = pe.id_producto
                 LEFT JOIN Etiquetas_Tecnicas et ON pe.id_etiqueta = et.id_etiqueta
                 LEFT JOIN Imagenes_Grupo_Catalogo ig ON p.marca = ig.marca AND p.id_categoria = ig.id_categoria
+                OUTER APPLY (
+                    SELECT TOP 1 url_imagen
+                    FROM Imagenes_Producto
+                    WHERE id_producto = p.id_producto AND es_principal = 1
+                    ORDER BY id_imagen ASC
+                ) ip
                 WHERE p.activo = 1
                   AND (
                       p.nombre LIKE ?
@@ -111,10 +117,16 @@ class BusquedaRepository:
                 """
                 SELECT p.id_producto, p.sku, p.nombre, p.marca, p.id_categoria,
                        c.nombre AS categoria_nombre, p.precio_unitario, p.precio_promocion, p.stock_actual,
-                       COALESCE(ig.url_imagen, ?) AS url_imagen_grupo
+                       COALESCE(ip.url_imagen, ig.url_imagen, ?) AS url_imagen_grupo
                 FROM Productos p
                 INNER JOIN Categorias c ON p.id_categoria = c.id_categoria
                 LEFT JOIN Imagenes_Grupo_Catalogo ig ON p.marca = ig.marca AND p.id_categoria = ig.id_categoria
+                OUTER APPLY (
+                    SELECT TOP 1 url_imagen
+                    FROM Imagenes_Producto
+                    WHERE id_producto = p.id_producto AND es_principal = 1
+                    ORDER BY id_imagen ASC
+                ) ip
                 WHERE p.activo = 1 AND (p.id_categoria = ? OR c.id_categoria_padre = ?)
                 ORDER BY p.nombre ASC
                 """,
@@ -190,12 +202,18 @@ class BusquedaRepository:
                 p.precio_unitario, p.precio_promocion, p.stock_actual,
                 p.resistencia_min_lb, p.resistencia_max_lb, p.peso_gr,
                 p.potencia, p.entorno_recomendado,
-                COALESCE(ig.url_imagen, ?) AS url_imagen_grupo
+                COALESCE(ip.url_imagen, ig.url_imagen, ?) AS url_imagen_grupo
             FROM Productos p
             INNER JOIN Categorias c ON p.id_categoria = c.id_categoria
             LEFT JOIN Producto_Etiquetas pe ON p.id_producto = pe.id_producto
             LEFT JOIN Etiquetas_Tecnicas et ON pe.id_etiqueta = et.id_etiqueta
             LEFT JOIN Imagenes_Grupo_Catalogo ig ON p.marca = ig.marca AND p.id_categoria = ig.id_categoria
+            OUTER APPLY (
+                SELECT TOP 1 url_imagen
+                FROM Imagenes_Producto
+                WHERE id_producto = p.id_producto AND es_principal = 1
+                ORDER BY id_imagen ASC
+            ) ip
             WHERE {where_sql}
             ORDER BY p.nombre ASC
         """
