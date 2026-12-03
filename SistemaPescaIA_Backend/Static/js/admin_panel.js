@@ -54,6 +54,8 @@ async function desbloquearInterfazAdmin(pin) {
     await recargarCatalogoGlobalEtiquetas();
     await cargarDatosAuditoriaYCupones();
     await mostrarResumenEtiquetasProducto();
+    await cargarConfigInactividadAdmin();
+    await cargarReportesAnaliticaAdmin();
 }
 
 function bloquearYCerrarSesionAdmin() {
@@ -61,7 +63,7 @@ function bloquearYCerrarSesionAdmin() {
     window.location.href = "/";
 }
 
-// --- Control Operativo: Modo Mantenimiento (US017) ---
+// Control Operativo: Modo Mantenimiento (US017) 
 async function actualizarBadgeMantenimientoAdmin() {
     const res = await fetch("/api/v1/admin/mantenimiento");
     const data = await res.json();
@@ -216,7 +218,7 @@ async function guardarCambiosEtiquetasModal() {
     await mostrarResumenEtiquetasProducto();
 }
 
-// --- Auditoría de Precios y Cupones Modulares (US012) ---
+// Auditoría de Precios y Cupones Modulares (US012) 
 async function cargarDatosAuditoriaYCupones() {
     const [resProd, resCup] = await Promise.all([
         fetch("/api/v1/catalogo/productos"),
@@ -378,7 +380,7 @@ function renderizarTablaGeneralAuditoriaPrecios() {
         </table>`;
 }
 
-// --- Modal Crear Cupón ---
+// Modal Crear Cupón
 function abrirModalCrearCupon() {
     document.getElementById("inputCuponNombre").value = "";
     document.getElementById("inputCuponCodigo").value = "";
@@ -421,6 +423,90 @@ async function guardarNuevoCuponModal() {
     await cargarDatosAuditoriaYCupones();
     document.getElementById("selectCuponActivo").value = data.cupon.id_cupon;
     actualizarElegibilidadProductosSegunCupon();
+}
+
+// SPRINT 4 ADMIN: TEMPORIZADOR INACTIVIDAD (US016) Y ANALÍTICA (US018/US019)
+async function cargarConfigInactividadAdmin() {
+    const res = await fetch("/api/v1/admin/inactividad");
+    if (res.status !== 200) return;
+    const cfg = await res.json();
+    document.getElementById("inputSegInactividad").value = cfg.tiempo_inactividad_seg;
+    document.getElementById("inputSegAlerta").value = cfg.tiempo_alerta_regresiva_seg;
+}
+
+async function guardarConfigInactividadUI() {
+    const tiempo_inactividad_seg = parseInt(document.getElementById("inputSegInactividad").value || "60");
+    const tiempo_alerta_regresiva_seg = parseInt(document.getElementById("inputSegAlerta").value || "10");
+    const feedback = document.getElementById("feedbackInactividad");
+
+    const res = await fetch("/api/v1/admin/inactividad", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tiempo_inactividad_seg, tiempo_alerta_regresiva_seg })
+    });
+    const data = await res.json();
+    feedback.style.color = data.actualizado ? "#0d9488" : "#b91c1c";
+    feedback.textContent = data.actualizado
+        ? `✔ Temporizador guardado (${data.tiempo_inactividad_seg}s + ${data.tiempo_alerta_regresiva_seg}s alerta).`
+        : `⚠️ ${data.mensaje}`;
+}
+
+async function cargarReportesAnaliticaAdmin() {
+    const fIni = document.getElementById("filtroFechaIniReporte").value;
+    const fFin = document.getElementById("filtroFechaFinReporte").value;
+    const soloInsat = document.getElementById("chkSoloDemandaInsatisfecha").checked;
+
+    const params = new URLSearchParams();
+    if (fIni) params.append("fecha_inicio", fIni);
+    if (fFin) params.append("fecha_fin", fFin);
+
+    const paramsBusq = new URLSearchParams(params);
+    paramsBusq.append("solo_insatisfecha", soloInsat ? "true" : "false");
+
+    const [resBusq, resConv] = await Promise.all([
+        fetch(`/api/v1/admin/reportes/busquedas?${paramsBusq.toString()}`),
+        fetch(`/api/v1/admin/reportes/conversion-ia?${params.toString()}`)
+    ]);
+
+    const dataBusq = await resBusq.json();
+    const dataConv = await resConv.json();
+
+    // KPIs US019
+    document.getElementById("kpiTotalConsultasIA").textContent = dataConv.total_consultas_ia;
+    document.getElementById("kpiConvertidosIA").textContent = dataConv.productos_convertidos_en_ticket;
+    document.getElementById("kpiTasaConversionIA").textContent = `${dataConv.tasa_conversion_porcentaje}%`;
+
+    // Tabla US018
+    const cont = document.getElementById("contenedorTablaReportesBusquedas");
+    if (!dataBusq.ranking || dataBusq.ranking.length === 0) {
+        cont.innerHTML = `<p class="empty-table-msg">No se encontraron registros para el criterio seleccionado.</p>`;
+        return;
+    }
+
+    const filas = dataBusq.ranking.map(r => `
+        <tr>
+            <td><span class="brand-badge">${r.tipo_evento}</span></td>
+            <td><strong>${r.termino_o_clase}</strong></td>
+            <td style="text-align:center;"><strong>${r.frecuencia}</strong></td>
+            <td style="text-align:center;">
+                ${r.eventos_insatisfechos > 0
+            ? `<span class="stock-badge stock-rojo">${r.eventos_insatisfechos} sin stock/coincidencia</span>`
+            : `<span class="stock-badge stock-verde">Atendido</span>`}
+            </td>
+        </tr>`).join("");
+
+    cont.innerHTML = `
+        <table class="audit-prices-table">
+            <thead>
+                <tr>
+                    <th>Tipo de Evento</th>
+                    <th>Término / Clase Visual Buscada</th>
+                    <th style="text-align:center;">Frecuencia</th>
+                    <th style="text-align:center;">Estado de Demanda</th>
+                </tr>
+            </thead>
+            <tbody>${filas}</tbody>
+        </table>`;
 }
 
 // SIG // Begin signature block

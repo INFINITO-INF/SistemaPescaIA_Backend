@@ -6,7 +6,7 @@ service = CatalogoInventarioService()
 
 @catalogo_bp.route("/productos", methods=["GET"])
 def listar_productos():
-    """Retorna todos los productos reales del inventario y el árbol jerárquico Marca -> Tipo -> SKU."""
+#   Retorna todos los productos reales del inventario y el árbol jerárquico Marca -> Tipo -> SKU.
     return jsonify({
         "productos": service.listar_resumen_productos(),
         "arbol_marcas": service.obtener_arbol_marca_categoria_productos(),

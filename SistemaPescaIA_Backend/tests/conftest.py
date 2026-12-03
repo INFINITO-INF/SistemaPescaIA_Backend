@@ -50,6 +50,10 @@ class VerboseTestClient:
         resp = self._client.put(url, **kwargs)
         return self._log_exchange("PUT", url, payload, resp)
 
+    def delete(self, url: str, **kwargs):
+        resp = self._client.delete(url, **kwargs)
+        return self._log_exchange("DELETE", url, None, resp)
+
 
 @pytest.fixture(autouse=True)
 def bitacora_automatica_prueba(request):
@@ -108,3 +112,7 @@ def asesor_service():
 @pytest.fixture(scope="session")
 def admin_service():
     return AdministracionService()
+
+@pytest.fixture(scope="session")
+def pedidos_service():
+    return PedidosTicketsService()

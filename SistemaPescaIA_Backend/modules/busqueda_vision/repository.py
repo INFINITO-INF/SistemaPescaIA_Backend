@@ -2,13 +2,13 @@ from config.database import DatabaseConnection
 from config.settings import Settings
 
 class BusquedaRepository:
-    """Capa de acceso a datos en SQL Server para búsqueda por texto, etiquetas y categorías."""
+#   Capa de acceso a datos en SQL Server para búsqueda por texto, etiquetas y categorías.
 
     def __init__(self, db: DatabaseConnection = None):
         self.db = db or DatabaseConnection()
 
     def buscar_productos_por_termino(self, termino: str) -> list:
-        """Busca coincidencias por nombre, marca, código SKU o ETIQUETA TÉCNICA indexada."""
+#       Busca coincidencias por nombre, marca, código SKU o ETIQUETA TÉCNICA indexada.
         patron = f"%{termino}%"
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
@@ -38,7 +38,7 @@ class BusquedaRepository:
             return cursor.fetchall()
 
     def obtener_sugerencias_autocompletado(self, texto_parcial: str) -> list[str]:
-        """Sugiere tanto nombres de productos como etiquetas técnicas que coincidan."""
+#       Sugiere tanto nombres de productos como etiquetas técnicas que coincidan.
         patron = f"%{texto_parcial}%"
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
@@ -113,7 +113,7 @@ class BusquedaRepository:
         potencia: str = None,
         entorno: str = None,
     ) -> list:
-        """TA07-01 / US003: Construye consulta parametrizada intersectando todos los filtros técnicos activos."""
+#       TA07-01 / US003: Construye consulta parametrizada intersectando todos los filtros técnicos activos.
         condiciones = ["p.activo = 1"]
         parametros = [Settings.DEFAULT_IMAGE_URL]
 
@@ -183,7 +183,7 @@ class BusquedaRepository:
             return cursor.fetchall()
 
     def obtener_opciones_filtros_tecnicos(self) -> dict:
-        """Retorna valores únicos disponibles en BD para poblar los filtros dinámicos."""
+#       Retorna valores únicos disponibles en BD para poblar los filtros dinámicos.
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT DISTINCT marca FROM Productos WHERE activo = 1 ORDER BY marca")
@@ -198,7 +198,7 @@ class BusquedaRepository:
             return {"marcas": marcas, "potencias": potencias, "entornos": entornos}
 
     def buscar_productos_por_clase_vision(self, clase_ia: str, sku_especifico: str = None) -> list:
-        """TA08-03 / US004: Consulta en BD los productos asociados a la clase detectada por el modelo visual."""
+#       TA08-03 / US004: Consulta en BD los productos asociados a la clase detectada por el modelo visual.
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             if sku_especifico:
@@ -233,7 +233,7 @@ class BusquedaRepository:
             return cursor.fetchall()
 
     def obtener_alternativos_disponibles_categoria(self, id_categoria: int, excluir_id_producto: int) -> list:
-        """TA08-03 / CA011: Busca productos equivalentes con stock > 0 de la misma categoría."""
+#       TA08-03 / CA011: Busca productos equivalentes con stock > 0 de la misma categoría.
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
@@ -259,7 +259,7 @@ class BusquedaRepository:
         tuvo_resultados: bool,
         tenia_stock: bool,
     ) -> None:
-        """Registra la consulta visual en Logs_Actividad_IA_Busqueda para trazabilidad futura (US018/US019)."""
+#       Registra la consulta visual en Logs_Actividad_IA_Busqueda para trazabilidad futura (US018/US019).
         with self.db.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(

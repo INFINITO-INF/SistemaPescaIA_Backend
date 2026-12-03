@@ -7,9 +7,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
 </head>
 <body>
-    <!-- =================================================================== -->
     <!-- HEADER PRINCIPAL CON ÍCONO DE ADMINISTRADOR PROTEGIDO POR PIN       -->
-    <!-- =================================================================== -->
     <header class="main-header">
         <div class="header-container">
             <div class="header-left-group">
@@ -62,19 +60,25 @@
             </div>
 
             <!-- Esquina Derecha: Solo Ícono para Acceso de Administrador (Pide PIN) -->
-            <div class="header-admin-corner">
+            <div class="header-admin-corner" style="gap:0.6rem;">
+                <button class="nav-dropbtn" onclick="abrirModalAsesorEscenario()"
+                        data-scrum="US007 / CA017-CA018 · Armar equipo recomendado según tipo de pez y entorno">
+                    🤖 Armar Equipo IA
+                </button>
+                <button id="btnAbrirCarrito" class="cart-header-btn" onclick="abrirModalCarrito()"
+                        data-scrum="US013, US014 & US015 · Ver lista de compra temporal, verificar compatibilidad y generar QR">
+                    🛒 Mi Lista <span id="contadorCarritoHeader" class="cart-count-pill">0</span>
+                </button>
                 <button id="btnIconoAdmin" class="admin-icon-btn" onclick="solicitarAccesoAdministrador()"
                         aria-label="Acceso Administrador"
-                        data-scrum="Acceso exclusivo Administrador (Requiere PIN): Gestión de Catálogo y Mantenimiento">
+                        data-scrum="Acceso exclusivo Administrador (Requiere PIN): Gestión de Catálogo y Reportes">
                     ⚙️
                 </button>
             </div>
         </div>
     </header>
 
-    <!-- =================================================================== -->
     <!-- CONTENIDO PRINCIPAL DEL KIOSCO                                      -->
-    <!-- =================================================================== -->
     <main class="main-container">
 
         <!-- Hero / Buscador por Nombre, Marca, SKU o Etiqueta -->
@@ -209,9 +213,7 @@
         </div>
     </main>
 
-    <!-- =================================================================== -->
     <!-- MODAL 1: FICHA TÉCNICA DETALLADA Y EXPLICACIÓN IA (US005 & US011)   -->
-    <!-- =================================================================== -->
     <div id="modalFicha" class="modal-backdrop hidden" onclick="cerrarModalFicha()">
         <div class="modal-dialog" onclick="event.stopPropagation()">
             <div class="modal-top">
@@ -227,9 +229,7 @@
         </div>
     </div>
 
-    <!-- =================================================================== -->
     <!-- MODAL 2: VISIÓN ARTIFICIAL IA (US004)                               -->
-    <!-- =================================================================== -->
     <div id="modalVisionIA" class="modal-backdrop hidden" onclick="cerrarModalVisionIA()">
         <div class="modal-dialog" onclick="event.stopPropagation()">
             <div class="modal-top">
@@ -252,9 +252,7 @@
         </div>
     </div>
 
-    <!-- =================================================================== -->
     <!-- MODAL 3: ACCESO DE ADMINISTRADOR CON PIN                            -->
-    <!-- =================================================================== -->
     <div id="modalPinAdmin" class="modal-backdrop hidden" onclick="cerrarModalPinAdmin()">
         <div class="modal-dialog" style="max-width:440px;" onclick="event.stopPropagation()">
             <div class="modal-top">
@@ -278,9 +276,7 @@
         </div>
     </div>
 
-    <!-- =================================================================== -->
     <!-- PANTALLA DE BLOQUEO POR MANTENIMIENTO (US017 / CA040)               -->
-    <!-- =================================================================== -->
     <div id="overlayMantenimiento" class="modal-backdrop hidden" style="z-index:500;">
         <div class="modal-dialog" style="max-width:520px; text-align:center;">
             <div class="modal-top" style="justify-content:center;">
@@ -300,9 +296,117 @@
         </div>
     </div>
 
-    <!-- =================================================================== -->
+    <!-- MODAL 4: ASISTENTE DE RECOMENDACIÓN POR PEZ Y ENTORNO (US007)       -->
+    <div id="modalAsesorEscenario" class="modal-backdrop hidden" onclick="cerrarModalAsesorEscenario()">
+        <div class="modal-dialog" style="max-width:860px;" onclick="event.stopPropagation()">
+            <div class="modal-top">
+                <div>
+                    <span class="nautical-pill">🤖 ASESOR INTELIGENTE DE EQUIPO</span>
+                    <h2 data-scrum="US007 / CA017-CA018 · Sugerencia de equipo según pez objetivo y entorno">
+                        Recomendar Equipo por Pez y Entorno
+                    </h2>
+                </div>
+                <button class="modal-close-btn" onclick="cerrarModalAsesorEscenario()">✕</button>
+            </div>
+            <div class="modal-content-body">
+                <div class="form-grid-3" style="margin-bottom:0.9rem;">
+                    <div>
+                        <label class="editor-label" for="selectEspecieIA">Tipo de Pez Objetivo:</label>
+                        <select id="selectEspecieIA">
+                            <option value="Corvina">Corvina (Playa / Media)</option>
+                            <option value="Trucha">Trucha (Río / Ultraligera)</option>
+                            <option value="Lenguado">Lenguado (Orilla / Media)</option>
+                            <option value="Róbalo">Róbalo (Estero / Media)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="editor-label" for="selectEntornoIA">Entorno de Pesca:</label>
+                        <select id="selectEntornoIA">
+                            <option value="Mar - Orilla">Mar - Orilla (Surfcasting)</option>
+                            <option value="Agua dulce">Río / Laguna (Agua Dulce)</option>
+                            <option value="Mar - Embarcación">Mar - Embarcación</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; align-items:flex-end;">
+                        <button class="btn btn-ocean" style="width:100%;" onclick="consultarRecomendacionEscenarioUI()"
+                                data-scrum="US007 / CA017 · Consultar motor IA para armar equipo con stock">
+                            ✨ Generar Recomendación
+                        </button>
+                    </div>
+                </div>
+                <div id="resultadoAsesorEscenario"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 5: LISTA DE COMPRA, COMPATIBILIDAD (US008) Y TICKET QR (US015)-->
+    <div id="modalCarrito" class="modal-backdrop hidden" onclick="cerrarModalCarrito()">
+        <div class="modal-dialog" style="max-width:820px;" onclick="event.stopPropagation()">
+            <div class="modal-top">
+                <div>
+                    <span class="nautical-pill">🛒 PEDIDO TEMPORAL EN KIOSCO</span>
+                    <h2 data-scrum="US013, US014 & US015 · Gestionar lista temporal y generar ticket QR para caja">
+                        Mi Lista de Selección y Ticket QR
+                    </h2>
+                </div>
+                <button class="modal-close-btn" onclick="cerrarModalCarrito()">✕</button>
+            </div>
+            <div class="modal-content-body">
+                <div id="alertaCarritoStock" class="compat-banner-error hidden" style="margin-top:0; margin-bottom:0.85rem;"></div>
+
+                <!-- Lista de ítems seleccionados -->
+                <div id="contenedorItemsCarrito"></div>
+
+                <!-- Subtotal y Acciones -->
+                <div id="barraResumenCarrito" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.8rem; border-top:2px solid #e2e8f0; padding-top:1rem; margin-top:1rem;">
+                    <div>
+                        <span style="font-size:0.82rem; color:#64748b; display:block;">TOTAL ESTIMADO EN CAJA:</span>
+                        <strong id="montoTotalCarrito" style="font-size:1.55rem; color:#0b2540;">S/ 0.00</strong>
+                    </div>
+                    <div class="action-buttons-row">
+                        <button id="btnVerificarCompatibilidad" class="btn btn-outline-teal"
+                                onclick="verificarCompatibilidadCarritoUI()"
+                                data-scrum="US008 / CA019-CA020 · Verificar compatibilidad técnica entre los artículos de la lista">
+                            ⚖️ Verificar Compatibilidad
+                        </button>
+                        <button id="btnGenerarTicketQR" class="btn btn-ocean" disabled
+                                onclick="generarTicketQRUI()"
+                                data-scrum="US015 / CA035-CA036 · Emitir resumen de pedido y código QR para caja">
+                            🎟️ Generar Ticket / Código QR
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Resultado del Validador de Compatibilidad (US008) -->
+                <div id="contenedorResultadoCompatibilidad"></div>
+
+                <!-- Resultado del Ticket con Código QR (US015) -->
+                <div id="contenedorTicketQR"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 6: ALERTA DE INACTIVIDAD "¿SIGUES AHÍ?" (US016 / CA037-CA039) -->
+    <div id="modalInactividad" class="modal-backdrop hidden" style="z-index:550;">
+        <div class="modal-dialog" style="max-width:440px; text-align:center;">
+            <div class="modal-top" style="justify-content:center;">
+                <h2 data-scrum="US016 / CA037 · Alerta regresiva por inactividad en el kiosco">⏳ ¿Sigues ahí?</h2>
+            </div>
+            <div class="modal-content-body">
+                <p style="color:#475569; font-size:0.95rem;">
+                    Por seguridad, tu sesión y lista temporal se reiniciarán automáticamente en:
+                </p>
+                <div id="contadorRegresivoInactividad" class="countdown-circle">10</div>
+                <button class="btn btn-ocean" style="width:100%; margin-top:0.5rem;"
+                        onclick="continuarComprandoCancelarInactividad()"
+                        data-scrum="US016 / CA039 · Cancelar reinicio y conservar lista temporal intacta">
+                    👋 Sí, continuar comprando
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- FOOTER INFORMATIVO DE COMERCIAL SERNAQUE                            -->
-    <!-- =================================================================== -->
     <footer class="site-footer">
         <div class="footer-container">
             <div class="footer-col">

@@ -2,7 +2,7 @@ import pyodbc
 from config.settings import Settings
 
 class DatabaseConnection:
-    """Conector transversal hacia Microsoft SQL Server."""
+#    Conector transversal hacia Microsoft SQL Server.
 
     def __init__(self, server: str = None, database: str = None):
         self.server = server or Settings.DB_SERVER

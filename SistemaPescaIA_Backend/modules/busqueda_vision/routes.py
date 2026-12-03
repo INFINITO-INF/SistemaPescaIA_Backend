@@ -6,7 +6,7 @@ busqueda_bp = Blueprint("busqueda_vision", __name__)
 service = BusquedaService()
 vision_service = VisionIAService()
 
-# --- Rutas Sprint 1 (US001 y US002) ---
+#Rutas Sprint 1 (US001 y US002)
 @busqueda_bp.route("/texto", methods=["GET"])
 def buscar_por_texto():
     termino = request.args.get("q", "")
@@ -33,7 +33,7 @@ def filtrar_por_categoria(id_categoria: int):
 def volver_menu_categorias():
     return jsonify(service.volver_menu_principal_categorias()), 200
 
-# --- RUTAS SPRINT 2 (US003: Filtros Técnicos y US004: Visión IA) ---
+# RUTAS SPRINT 2 (US003: Filtros Técnicos y US004: Visión IA) 
 @busqueda_bp.route("/filtros/opciones", methods=["GET"])
 def opciones_filtros_tecnicos():
     return jsonify(service.obtener_opciones_filtros()), 200
